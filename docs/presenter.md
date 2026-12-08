@@ -4,8 +4,8 @@ Use the same November expense question and rice order across all three apps. Kee
 
 ## Session 2 · Native Angular
 
-1. Click **November expenses**. Point out that the largest category is Stock at 55%.
-2. Open **Inspect messages**. Find `ExpenseChart` and `inputs.data`, then follow the [NativeUi catalog and Zod schemas](../apps/angular-native/src/app/native-ui.ts) into `NgComponentOutlet`.
+1. Click **November expenses**. Use the card trace to show Gemini calling `monthly_expenses`, reading the result, and calling `show_result` in one turn. Point out Stock at 55%.
+2. Open **Inspect messages**. Find `ExpenseChart` and `inputs.data`, then follow the [whole native reply union](../libs/contracts/src/shop.ts) into [the graph prompt](../apps/expense-agent/src/graph.ts) and [the renderer service](../apps/angular-native/src/app/native-ui.ts). Match the validated name to its `NgComponentOutlet` component.
 3. Use the keyboard to activate **Stock**. Show the chart’s local selection and `categorySelected` output. Follow the event through `NativeUi.events$` into the [shared chat](../libs/chat-ui/src/chat.ts). Show the category, month, and reply ID in the inspector, then point out the three database rows in the next reply.
 4. Submit another turn and reload the same tab while it runs. Show how the Angular SDK reconnects directly to the saved Skein thread.
 5. Click **Draft rice order**. Show the [LangGraph interrupt](../apps/expense-agent/src/graph.ts) and leave the KSh 6,720 approval open.

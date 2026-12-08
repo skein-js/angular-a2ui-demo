@@ -30,7 +30,13 @@ export function encode(
   if (renderer === 'native') {
     return {
       ...reply,
-      wire: { component: type, inputs: { data: view.data, interactive } },
+      wire: {
+        component: type,
+        inputs:
+          view.kind === 'breakdown'
+            ? { data: view.data, interactive }
+            : { data: view.data },
+      },
     };
   }
   if (renderer === 'json-render') {

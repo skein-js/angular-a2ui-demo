@@ -70,6 +70,24 @@ export const approval = z.object({
   title: z.string(),
   details: z.array(z.string()),
 });
+export const nativeReply = z.discriminatedUnion('component', [
+  z.strictObject({
+    component: z.literal('ExpenseChart'),
+    inputs: z.strictObject({
+      data: breakdown,
+      interactive: z.boolean(),
+    }),
+  }),
+  z.strictObject({
+    component: z.literal('DataTable'),
+    inputs: z.strictObject({ data: table }),
+  }),
+  z.strictObject({
+    component: z.literal('ApprovalSummary'),
+    inputs: z.strictObject({ data: approval }),
+  }),
+]);
+
 export const view = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('breakdown'), data: breakdown }),
   z.object({ kind: z.literal('table'), data: table }),
