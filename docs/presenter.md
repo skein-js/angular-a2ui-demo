@@ -6,18 +6,19 @@ Use the same November expense question and rice order across all three apps. Kee
 
 1. Click **November expenses**. Point out that the largest category is Stock at 55%.
 2. Open **Inspect messages**. Find `ExpenseChart` and `inputs.data`, then follow the [component registry and inputs](../apps/angular-native/src/app/native-result.ts) into `NgComponentOutlet`.
-3. Use the keyboard to activate **Stock**. Follow the `categorySelected` subscription on the rendered chart back into chat and point out the three database rows.
-4. Click **Draft rice order**. Leave the approval open with the quantity and total visible.
+3. Use the keyboard to activate **Stock**. Follow `categorySelected` into the [shared chat](../libs/chat-ui/src/chat.ts). Show the category, month, and reply ID in the inspector, then point out the three database rows in the next reply.
+4. Submit another turn and reload the same tab while it runs. Show how the Angular SDK reconnects directly to the saved Skein thread.
+5. Click **Draft rice order**. Show the [LangGraph interrupt](../apps/expense-agent/src/graph.ts) and leave the KSh 6,720 approval open.
 
 ## Session 3 · json-render
 
-1. Open the same chart. Compare its `root`, `elements`, and action binding in the inspector with the [catalog](../apps/angular-json-render/src/app/catalog.ts).
-2. Choose **Show Stock**. Follow the action through the [shared chat](../libs/chat-ui/src/chat.ts), where `injectStream` submits a queued turn and Skein streams progress.
+1. Open the same chart. Match the `ExpenseChart` data schema in the [catalog](../apps/angular-json-render/src/app/catalog.ts) to the Angular registry entry.
+2. Find `root` and `elements` in the inspector. Trace the button’s `press` binding from the [spec](../libs/contracts/src/wire.ts) to the [Angular handler](../apps/angular-json-render/src/app/app.ts), then click **Show Stock**.
 3. Draft the rice order. Choose **Request changes** and enter “Increase to 25 bags, keeping the same supplier.” The new proposal totals KSh 7,000. Approve it and read the receipt.
 
 ## Session 4 · A2UI
 
-1. Open the chart and inspect `createSurface`, `updateComponents`, and `updateDataModel`.
+1. Open the chart and inspect `createSurface`, `updateComponents`, and `updateDataModel`. Match the surface ID to the Angular component that mounts it.
 2. Choose **Stock**. Follow the action context from the [Angular surface](../apps/angular-a2ui/src/app/app.ts) to the next inline result and its A2UI surface.
 3. Draft the rice order and wait for the approval. Stop and restart only `pnpm dev:agent`, leaving PostgreSQL and Redis up. Reload the same browser tab.
 4. Approve and show the receipt. If time permits, ask the assistant to receive the purchase order by ID, approve, and check the rice availability.
