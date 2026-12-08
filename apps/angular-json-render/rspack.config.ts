@@ -14,6 +14,7 @@ export default createConfig(
       assets: [],
       styles: ['./src/styles.css'],
       devServer: {
+        host: '127.0.0.1',
         port: 4201,
       },
     },
