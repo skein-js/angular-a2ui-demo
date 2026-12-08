@@ -348,7 +348,7 @@ export class ShopChat implements OnInit {
     });
   }
 
-  protected readonly requestCategory = (value: unknown) => {
+  readonly requestCategory = (value: unknown) => {
     const parsed = categoryAction.safeParse(value);
     if (!parsed.success || this.blocked()) return;
     void this.start({

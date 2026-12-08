@@ -4,80 +4,47 @@ import {
   Component,
   afterRenderEffect,
   computed,
+  inject,
   input,
-  output,
   viewChild,
-  type Type,
 } from '@angular/core';
-import { z } from 'zod';
-import { view, type Reply } from '../../../../libs/contracts/src/shop';
-import {
-  ApprovalSummary,
-  DataTable,
-  ExpenseChart,
-} from '../../../../libs/chat-ui/src/result-cards';
-
-const registry = { ExpenseChart, DataTable, ApprovalSummary };
-const native = z.object({
-  component: z.enum(['ExpenseChart', 'DataTable', 'ApprovalSummary']),
-  inputs: z.object({
-    data: z.unknown(),
-    interactive: z.boolean().default(true),
-  }),
-});
-const componentKinds = {
-  ExpenseChart: 'breakdown',
-  DataTable: 'table',
-  ApprovalSummary: 'approval',
-} as const;
+import type { Reply } from '../../../../libs/contracts/src/shop';
+import { ExpenseChart } from '../../../../libs/chat-ui/src/result-cards';
+import { NativeUi } from './native-ui';
 
 @Component({
   selector: 'shop-native-result',
   imports: [NgComponentOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @let current = card();
-    <ng-container
-      *ngComponentOutlet="current.component; inputs: current.inputs"
-    />
+    @if (card(); as current) {
+      <ng-container
+        *ngComponentOutlet="current.component; inputs: current.inputs"
+      />
+    } @else {
+      <p role="status">This result couldn’t be displayed.</p>
+    }
   `,
 })
 export class NativeResult {
   readonly result = input.required<Reply>();
-  readonly selected = output<unknown>();
-  private readonly outlet =
-    viewChild.required<NgComponentOutlet<unknown>>(NgComponentOutlet);
-
-  protected readonly card = computed<{
-    component: Type<unknown>;
-    inputs: Record<string, unknown>;
-  }>(() => {
-    const response = this.result();
-    const instruction = native.parse(response.wire);
-    const decoded = view.parse({
-      kind: componentKinds[instruction.component],
-      data: instruction.inputs.data,
-    });
-    return {
-      component: registry[instruction.component],
-      inputs:
-        decoded.kind === 'breakdown'
-          ? { data: decoded.data, interactive: instruction.inputs.interactive }
-          : { data: decoded.data },
-    };
-  });
+  private readonly nativeUi = inject(NativeUi);
+  private readonly outlet = viewChild(NgComponentOutlet);
+  protected readonly card = computed(() =>
+    this.nativeUi.resolve(this.result().wire),
+  );
 
   constructor() {
     afterRenderEffect({
       read: (onCleanup) => {
-        const { id } = this.result();
-        const chart = this.outlet().componentInstance;
+        const replyId = this.result().id;
+        const chart = this.outlet()?.componentInstance;
         if (!(chart instanceof ExpenseChart)) return;
 
         const selection = chart.categorySelected.subscribe((category) => {
-          this.selected.emit({
+          this.nativeUi.publish({
             action: 'open_category',
-            replyId: id,
+            replyId,
             month: chart.data().month,
             category,
           });

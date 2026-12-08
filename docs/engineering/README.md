@@ -2,9 +2,11 @@
 
 ## Workspace
 
-- `apps/expense-agent` owns the LangGraph graph, tools, database writes, and renderer payloads. Skein hosts the graph and serves the Agent Protocol.
+- `apps/expense-agent` owns the LangGraph graph, tools, database writes, and structured replies. Skein hosts the graph and serves the Agent Protocol.
 - The three Angular apps own their renderer wiring. `libs/chat-ui` owns the shared chat and result components. `libs/contracts` defines the Zod contracts.
 - Use Nx targets from the workspace root. Angular uses Rspack and strict template checks. Shared UI uses the same stand-alone components and stylesheet in each app.
+
+The native app provides `NativeUi` once per app instance. Its catalog pairs each approved component with a Zod input schema. The outlet host sends component outputs through `NativeUi.events$`, and the root component forwards them to chat. UI state lives in the chart.
 
 ## Runtime and data
 

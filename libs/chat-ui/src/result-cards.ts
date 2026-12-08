@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   input,
+  linkedSignal,
   output,
 } from '@angular/core';
 import {
@@ -14,10 +15,16 @@ import {
 } from '../../contracts/src/shop';
 
 const colors = ['#7c3bb5', '#cc356f', '#4c63b6', '#278381'];
+type ExpenseCategory = Breakdown['categories'][number]['category'];
 
 @Component({
   selector: 'shop-expense-chart',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .chart-legend li[aria-current='true'] {
+      background: var(--wash);
+    }
+  `,
   template: `
     <section class="result-card">
       <h3>Where the money went</h3>
@@ -34,13 +41,17 @@ const colors = ['#7c3bb5', '#cc356f', '#4c63b6', '#278381'];
             track item.category;
             let index = $index
           ) {
-            <li>
+            <li
+              [attr.aria-current]="
+                selectedCategory() === item.category ? 'true' : null
+              "
+            >
               <span class="dot" [style.background]="colors[index]"></span>
               @if (interactive()) {
                 <button
                   type="button"
                   class="chart-button"
-                  (click)="categorySelected.emit(item.category)"
+                  (click)="selectCategory(item.category)"
                 >
                   {{ item.category }}
                 </button>
@@ -60,8 +71,15 @@ const colors = ['#7c3bb5', '#cc356f', '#4c63b6', '#278381'];
 export class ExpenseChart {
   readonly data = input.required<Breakdown>();
   readonly interactive = input(false);
-  readonly categorySelected =
-    output<Breakdown['categories'][number]['category']>();
+  readonly categorySelected = output<ExpenseCategory>();
+  private readonly month = computed(() => this.data().month);
+  protected readonly selectedCategory = linkedSignal<
+    string,
+    ExpenseCategory | null
+  >({
+    source: this.month,
+    computation: () => null,
+  });
   protected readonly colors = colors;
   protected readonly money = currency;
   protected readonly share = percent;
@@ -75,6 +93,11 @@ export class ExpenseChart {
     });
     return stops.length ? 'conic-gradient(' + stops.join(',') + ')' : '#eee6f4';
   });
+
+  protected selectCategory(category: ExpenseCategory) {
+    this.selectedCategory.set(category);
+    this.categorySelected.emit(category);
+  }
 }
 
 @Component({
