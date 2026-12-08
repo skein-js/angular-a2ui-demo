@@ -2,17 +2,19 @@
 
 ## Workspace
 
-- `apps/expense-agent` owns the LangGraph graph, tools, database writes, and renderer payloads. Skein hosts the graph and the small shop HTTP API.
+- `apps/expense-agent` owns the LangGraph graph, tools, database writes, and renderer payloads. Skein hosts the graph and serves the Agent Protocol.
 - The three Angular apps own their renderer wiring. `libs/chat-ui` owns the shared chat and result components. `libs/contracts` defines the Zod contracts.
 - Use Nx targets from the workspace root. Angular uses Rspack and strict template checks. Shared UI uses the same stand-alone components and stylesheet in each app.
 
 ## Runtime and data
 
-Skein JS stores runs and thread checkpoints in the `skein` PostgreSQL database and queues runs through Redis. The shared Angular chat uses the LangChain SDK’s `injectStream` to submit queued turns and follow progress over SSE. The shop API exposes the SDK’s thread-stream operations and a typed snapshot for restoring the transcript and renderer payloads. The chat resumes an interrupt with `stream.respond`, passing the persisted interrupt ID and the reviewed proposal ID. The graph resumes from its checkpoint, reads the approved proposal there, and applies it transactionally. A receipt keyed by approval ID makes duplicate application safe.
+Angular connects directly to Skein with `injectStream`. Skein queues turns in Redis, streams progress, and saves checkpoints in PostgreSQL. Angular reads the reply and tool trace from the saved thread and prepares each renderer’s payload.
+
+The LangGraph workflow calls Gemini and the shop tools. If a tool prepares a change, `interrupt` pauses for Asha. `stream.respond` sends her decision. The graph checks the approval ID and reads the reviewed change from its checkpoint. A separate node applies it in one transaction and saves a receipt keyed by approval ID.
 
 The `shop` PostgreSQL database is initialized by the ordered SQL files in `database`. The read tools use parameterized queries as `shop_reader`. Model-written queries use only `shop_sql`, which has SELECT on the approved reporting views. Check the parsed query, run it read-only with a timeout, and cap the returned rows. Only approved actions use `shop_writer`. Admin and runtime credentials stay server-side.
 
-The HTTP service binds to loopback for a single local presenter. The browser-facing routes accept only the local Angular origins. An internal server token protects the raw Skein routes from browser requests. Use disposable data when rehearsing. The example passwords are only for the loopback Docker services.
+The server binds to loopback for the local workshop. The Skein auth hook allows the local Angular origins to read threads, stream updates, and start or resume shop runs. The example passwords are only for the local Docker services.
 
 ## Contribution and checks
 

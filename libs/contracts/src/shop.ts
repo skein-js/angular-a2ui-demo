@@ -96,26 +96,6 @@ export const traceRecord = z.object({
   result: z.unknown(),
 });
 export type TraceRecord = z.infer<typeof traceRecord>;
-export const session = z.object({
-  id: z.uuid(),
-  status: z.string(),
-  runId: z.uuid().nullable(),
-  runStatus: z.string().nullable(),
-  request: chatRequest.nullable().optional(),
-  interruptId: z.string().nullable().optional(),
-  messages: z.array(
-    z.object({
-      id: z.string().optional(),
-      role: z.enum(['user', 'assistant']),
-      text: z.string(),
-      attachment: reply.nullable().optional(),
-    }),
-  ),
-  reply: reply.nullable(),
-  trace: z.array(traceRecord),
-});
-export type Session = z.infer<typeof session>;
-
 export function currency(amount: number) {
   return (
     'KSh ' +

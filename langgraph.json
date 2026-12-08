@@ -1,9 +1,11 @@
 {
   "graphs": { "shop": "./apps/expense-agent/src/graph.ts:graph" },
   "env": ".env",
-  "auth": { "path": "./apps/expense-agent/src/auth.ts:auth" },
+  "auth": {
+    "path": "./apps/expense-agent/src/auth.ts:auth",
+    "disable_studio_auth": true
+  },
   "http": {
-    "app": "./apps/expense-agent/src/http-app.ts:app",
     "cors": {
       "allow_origins": [
         "http://localhost:4200",

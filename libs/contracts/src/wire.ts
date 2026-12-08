@@ -3,7 +3,7 @@ import {
   shopSurfaceId,
   type Renderer,
   type Reply,
-} from '../../../libs/contracts/src/shop.js';
+} from './shop';
 
 const components = {
   breakdown: 'ExpenseChart',

@@ -31,9 +31,11 @@ import {
 import { commitChange, prepareChange, type PendingChange } from './approval.js';
 import { presentSchema, readTools, tools } from './tools.js';
 
+const Input = Annotation.Root({ request: Annotation<unknown>() });
+
 const State = Annotation.Root({
+  ...Input.spec,
   ...MessagesAnnotation.spec,
-  request: Annotation<unknown>(),
   reply: Annotation<Reply | null>(),
   trace: Annotation<TraceRecord[]>({
     reducer: (_prior, next) => next,
@@ -125,22 +127,15 @@ async function start(state: ShopState): Promise<Partial<ShopState>> {
 }
 
 async function ask(state: ShopState): Promise<Partial<ShopState>> {
-  if (state.rounds >= 7) {
-    return {
-      ...finish(
-        'I couldn’t finish that request. Try asking for one thing at a time.',
-      ),
-      finished: true,
-    };
-  }
+  if (state.rounds >= 7)
+    return finish(
+      'I couldn’t finish that request. Try asking for one thing at a time.',
+    );
   getWriter()?.({ status: 'Analyzing the request' });
   const answer = await model().invoke([instructions, ...state.messages]);
   if (answer.tool_calls?.length)
     return { messages: [answer], rounds: state.rounds + 1 };
-  return {
-    ...finish(answer.text.trim() || 'Could you narrow down your request?'),
-    finished: true,
-  };
+  return finish(answer.text.trim() || 'Could you narrow down your request?');
 }
 
 function assistant(response: Reply) {
@@ -333,7 +328,7 @@ async function apply(state: ShopState): Promise<Partial<ShopState>> {
   }
 }
 
-export const graph = new StateGraph(State)
+export const graph = new StateGraph({ state: State, input: Input })
   .addNode('start', start)
   .addNode('model', ask)
   .addNode('tools', useTools)

@@ -1,6 +1,6 @@
 # Asha’s Shop Companion
 
-Help Asha investigate expenses, compare suppliers, and approve shop changes. Three Angular apps use one live Gemini agent and the same synthetic Nairobi shop. Each app keeps charts, tables, and approvals inline in the conversation. The side rail keeps spending figures, quick actions, and the message inspector in reach. All three apps use the [LangChain Angular SDK](https://github.com/langchain-ai/langgraphjs/tree/main/libs/sdk-angular) to connect to Skein.
+Help Asha investigate expenses, compare suppliers, and approve shop changes. Three Angular apps use one live Gemini agent and the same synthetic Nairobi shop. Each app keeps charts, tables, and approvals inline in the conversation. The side rail keeps spending figures, quick actions, and the message inspector in reach. All three apps use the [LangChain Angular SDK](https://github.com/langchain-ai/langgraphjs/tree/main/libs/sdk-angular) to connect directly to the local Skein server. The LangGraph workflow calls tools and pauses for approvals.
 
 ## Run it locally
 

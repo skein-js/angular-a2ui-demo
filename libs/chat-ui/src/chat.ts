@@ -1,7 +1,5 @@
 import { NgTemplateOutlet, JsonPipe } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { injectChannelEffect, injectStream } from '@langchain/angular';
-import { firstValueFrom } from 'rxjs';
 import {
   ChangeDetectionStrategy,
   ElementRef,
@@ -22,16 +20,17 @@ import {
   categoryAction,
   chatRequest,
   decision,
-  session,
   type Renderer,
   type Reply,
-  type Session,
 } from '../../contracts/src/shop';
 
 import { ShopRail } from './shop-rail';
-
-const shopApi = 'http://127.0.0.1:2024/api/shop';
-const pendingStatuses = ['pending', 'running'];
+import {
+  readThread,
+  shopFetch,
+  skeinUrl,
+  type ShopThread,
+} from './shop-stream';
 const progressEvent = z.object({ payload: z.object({ status: z.string() }) });
 type ChatRequest = z.infer<typeof chatRequest>;
 type Decision = z.infer<typeof decision>;
@@ -44,10 +43,6 @@ interface ResultContext {
 }
 
 function errorText(error: unknown) {
-  if (error instanceof HttpErrorResponse) {
-    const response = z.object({ error: z.string() }).safeParse(error.error);
-    return response.data?.error ?? 'Could not reach the shop assistant.';
-  }
   return error instanceof Error ? error.message : 'The request failed.';
 }
 
@@ -247,7 +242,7 @@ export class ShopChat implements OnInit {
   readonly label = input.required<string>();
   protected readonly resultRenderer =
     contentChild<TemplateRef<ResultContext>>('resultRenderer');
-  protected readonly state = signal<Session | null>(null);
+  protected readonly state = signal<ShopThread | null>(null);
   protected readonly status = signal('');
   protected readonly error = signal('');
   protected readonly busy = signal(false);
@@ -280,11 +275,11 @@ export class ShopChat implements OnInit {
   protected readonly blocked = computed(
     () => this.busy() || this.approval() !== null,
   );
-  private readonly http = inject(HttpClient);
   private readonly threadId = signal<string | null>(null);
   private readonly stream = injectStream<{ request: ChatRequest }>({
     assistantId: 'shop',
-    apiUrl: shopApi + '/sdk',
+    apiUrl: skeinUrl,
+    fetch: shopFetch,
     threadId: this.threadId,
     optimistic: false,
     onThreadId: (id) => {
@@ -428,15 +423,13 @@ export class ShopChat implements OnInit {
     this.draft.set('');
   }
 
-  private async load(id: string, token: number, runId?: string) {
-    const result = session.parse(
-      await firstValueFrom(
-        this.http.get(shopApi + '/sessions/' + id, {
-          params: { renderer: this.format(), ...(runId ? { run: runId } : {}) },
-          timeout: 8000,
-        }),
-      ),
-    );
+  private async load(id: string, token: number) {
+    const threads = this.stream.client.threads;
+    const [{ status }, checkpoint] = await Promise.all([
+      threads.get(id),
+      threads.getState(id),
+    ]);
+    const result = readThread(checkpoint, this.format(), id, status);
     if (token === this.generation) {
       this.state.set(result);
       if (result.messages.at(-1)?.role === 'user') this.outgoing.set('');
@@ -444,7 +437,7 @@ export class ShopChat implements OnInit {
     return result;
   }
 
-  private async restore(id: string): Promise<Session | null | undefined> {
+  private async restore(id: string): Promise<ShopThread | null | undefined> {
     const token = this.generation;
     this.busy.set(true);
     this.error.set('');
@@ -456,7 +449,7 @@ export class ShopChat implements OnInit {
       return loaded;
     } catch (error) {
       if (token !== this.generation) return;
-      if (error instanceof HttpErrorResponse && error.status === 404) {
+      if (error instanceof Error && 'status' in error && error.status === 404) {
         // The SDK can assign a thread ID before Skein accepts the first turn.
         this.state.set(null);
         this.request.set(null);
@@ -521,7 +514,11 @@ export class ShopChat implements OnInit {
     }
   }
 
-  private async settle(initial: Session, token: number, operation?: Operation) {
+  private async settle(
+    initial: ShopThread,
+    token: number,
+    operation?: Operation,
+  ) {
     let current = initial;
     for (
       let attempt = 0;
@@ -535,16 +532,11 @@ export class ShopChat implements OnInit {
           : current.reply?.view?.kind !== 'approval' ||
             current.reply.view.data.approvalId !==
               operation.decision.approvalId);
-      if (
-        current.status === 'error' ||
-        (observed &&
-          current.status !== 'busy' &&
-          !pendingStatuses.includes(current.runStatus ?? ''))
-      )
+      if (current.status === 'error' || (observed && current.status !== 'busy'))
         return current;
       await new Promise((resolve) => setTimeout(resolve, 1000));
       if (token !== this.generation) return current;
-      current = await this.load(initial.id, token, current.runId ?? undefined);
+      current = await this.load(initial.id, token);
     }
     if (token !== this.generation) return current;
     throw new Error(
