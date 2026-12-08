@@ -1,20 +1,16 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  ViewContainerRef,
-  effect,
+  afterRenderEffect,
+  computed,
   input,
-  inputBinding,
   output,
-  outputBinding,
   viewChild,
+  type Type,
 } from '@angular/core';
 import { z } from 'zod';
-import {
-  view,
-  type Reply,
-  type Breakdown,
-} from '../../../../libs/contracts/src/shop';
+import { view, type Reply } from '../../../../libs/contracts/src/shop';
 import {
   ApprovalSummary,
   DataTable,
@@ -37,48 +33,57 @@ const componentKinds = {
 
 @Component({
   selector: 'shop-native-result',
+  imports: [NgComponentOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: '<ng-container #outlet />',
+  template: `
+    @let current = card();
+    <ng-container
+      *ngComponentOutlet="current.component; inputs: current.inputs"
+    />
+  `,
 })
 export class NativeResult {
   readonly result = input.required<Reply>();
   readonly selected = output<unknown>();
-  private readonly outlet = viewChild.required('outlet', {
-    read: ViewContainerRef,
+  private readonly outlet =
+    viewChild.required<NgComponentOutlet<unknown>>(NgComponentOutlet);
+
+  protected readonly card = computed<{
+    component: Type<unknown>;
+    inputs: Record<string, unknown>;
+  }>(() => {
+    const response = this.result();
+    const instruction = native.parse(response.wire);
+    const decoded = view.parse({
+      kind: componentKinds[instruction.component],
+      data: instruction.inputs.data,
+    });
+    return {
+      component: registry[instruction.component],
+      inputs:
+        decoded.kind === 'breakdown'
+          ? { data: decoded.data, interactive: instruction.inputs.interactive }
+          : { data: decoded.data },
+    };
   });
 
   constructor() {
-    effect(() => {
-      const outlet = this.outlet();
-      const response = this.result();
-      const instruction = native.parse(response.wire);
-      const decoded = view.parse({
-        kind: componentKinds[instruction.component],
-        data: instruction.inputs.data,
-      });
-      outlet.clear();
-      const bindings = [inputBinding('data', () => decoded.data)];
-      if (decoded.kind === 'breakdown') {
-        bindings.push(
-          inputBinding('interactive', () => instruction.inputs.interactive),
-        );
-        bindings.push(
-          outputBinding<Breakdown['categories'][number]['category']>(
-            'categorySelected',
-            (category) => {
-              this.selected.emit({
-                action: 'open_category',
-                replyId: response.id,
-                month: decoded.data.month,
-                category,
-              });
-            },
-          ),
-        );
-      }
-      outlet.createComponent<unknown>(registry[instruction.component], {
-        bindings,
-      });
+    afterRenderEffect({
+      read: (onCleanup) => {
+        const { id } = this.result();
+        const chart = this.outlet().componentInstance;
+        if (!(chart instanceof ExpenseChart)) return;
+
+        const selection = chart.categorySelected.subscribe((category) => {
+          this.selected.emit({
+            action: 'open_category',
+            replyId: id,
+            month: chart.data().month,
+            category,
+          });
+        });
+        onCleanup(() => selection.unsubscribe());
+      },
     });
   }
 }

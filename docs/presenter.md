@@ -5,8 +5,8 @@ Use the same November expense question and rice order across all three apps. Kee
 ## Session 2 · Native Angular
 
 1. Click **November expenses**. Point out that the largest category is Stock at 55%.
-2. Open **Inspect messages**. Find `ExpenseChart` and `inputs.data`, then open the [component registry and bindings](../apps/angular-native/src/app/native-result.ts).
-3. Use the keyboard to activate **Stock**. Follow `categorySelected` back into chat and point out the three database rows.
+2. Open **Inspect messages**. Find `ExpenseChart` and `inputs.data`, then follow the [component registry and inputs](../apps/angular-native/src/app/native-result.ts) into `NgComponentOutlet`.
+3. Use the keyboard to activate **Stock**. Follow the `categorySelected` subscription on the rendered chart back into chat and point out the three database rows.
 4. Click **Draft rice order**. Leave the approval open with the quantity and total visible.
 
 ## Session 3 · json-render
