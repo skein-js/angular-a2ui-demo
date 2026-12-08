@@ -4,11 +4,14 @@ Use the same November expense question and rice order across all three apps. Kee
 
 ## Session 2 · Native Angular
 
-1. Click **November expenses**. Use the card trace to show Gemini calling `monthly_expenses`, reading the result, and calling `show_result` in one turn. Point out Stock at 55%.
-2. Open **Inspect messages**. Find `ExpenseChart` and `inputs.data`, then follow the [whole native reply union](../libs/contracts/src/shop.ts) into [the graph prompt](../apps/expense-agent/src/graph.ts) and [the renderer service](../apps/angular-native/src/app/native-ui.ts). Match the validated name to its `NgComponentOutlet` component.
-3. Use the keyboard to activate **Stock**. Show the chart’s local selection and `categorySelected` output. Follow the event through `NativeUi.events$` into the [shared chat](../libs/chat-ui/src/chat.ts). Show the category, month, and reply ID in the inspector, then point out the three database rows in the next reply.
-4. Submit another turn and reload the same tab while it runs. Show how the Angular SDK reconnects directly to the saved Skein thread.
-5. Click **Draft rice order**. Show the [LangGraph interrupt](../apps/expense-agent/src/graph.ts) and leave the KSh 6,720 approval open.
+1. Use `pnpm install --frozen-lockfile` to install the demo. Show `injectStream` from `@langchain/angular` in [shared chat](../libs/chat-ui/src/chat.ts), along with the Skein URL and `shop` assistant ID.
+2. Click **November expenses**. Show Gemini calling `monthly_expenses` and `show_result` in one turn. Point out Stock at 55% and find `ExpenseChart` in **Inspect messages**.
+3. Define and provide [`NativeUi`](../apps/angular-native/src/app/native-ui.ts). Add the catalog and follow `resolve()` from the [Zod reply union](../libs/contracts/src/shop.ts) to the Angular class and its inputs.
+4. Define the private `BehaviorSubject` and the public `events$` stream. Show why the stream skips the current value on subscription, then read the validation in `publish()`.
+5. Inject `NativeUi` in the [card host](../apps/angular-native/src/app/native-result.ts). Use `NgComponentOutlet` to mount the validated component with its inputs.
+6. Use the keyboard to activate **Stock**. Follow the chart output through the host’s `publish()` call, then the [root subscription](../apps/angular-native/src/app/app.ts) to `requestCategory`. Point out the category, month, and reply ID in the inspector and the three rows in the reply.
+7. Submit another turn and reload the same tab while it runs. Show how the app restores the saved Skein thread.
+8. Click **Draft rice order**. Show the [LangGraph interrupt](../apps/expense-agent/src/graph.ts) and leave the KSh 6,720 approval open.
 
 ## Session 3 · json-render
 

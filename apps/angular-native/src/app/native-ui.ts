@@ -1,5 +1,5 @@
 import { Injectable, type Type } from '@angular/core';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, filter, skip } from 'rxjs';
 import { z } from 'zod';
 import {
   categoryAction,
@@ -11,21 +11,23 @@ import {
   ExpenseChart,
 } from '../../../../libs/chat-ui/src/result-cards';
 
-const catalog = { ExpenseChart, DataTable, ApprovalSummary };
-
 type NativeEvent = z.infer<typeof categoryAction>;
 type NativeCard = { component: Type<unknown>; inputs: Record<string, unknown> };
 
 @Injectable()
 export class NativeUi {
-  private readonly events = new Subject<NativeEvent>();
-  readonly events$ = this.events.asObservable();
+  private readonly catalog = { ExpenseChart, DataTable, ApprovalSummary };
+  private readonly events = new BehaviorSubject<NativeEvent | null>(null);
+  readonly events$ = this.events.pipe(
+    skip(1),
+    filter((event) => event !== null),
+  );
 
   resolve(wire: unknown): NativeCard | null {
     const result = nativeReply.safeParse(wire);
     if (!result.success) return null;
     const { component, inputs } = result.data;
-    return { component: catalog[component], inputs };
+    return { component: this.catalog[component], inputs };
   }
 
   publish(event: NativeEvent) {
