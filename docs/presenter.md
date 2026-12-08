@@ -12,7 +12,7 @@ Use the same November expense question and rice order across all three apps. Kee
 ## Session 3 · json-render
 
 1. Open the same chart. Compare its `root`, `elements`, and action binding in the inspector with the [catalog](../apps/angular-json-render/src/app/catalog.ts).
-2. Choose **Show Stock** and follow the action handler into the same chat turn.
+2. Choose **Show Stock**. Follow the action through the [shared chat](../libs/chat-ui/src/chat.ts), where `injectStream` submits a queued turn and Skein streams progress.
 3. Draft the rice order. Choose **Request changes** and enter “Increase to 25 bags, keeping the same supplier.” The new proposal totals KSh 7,000. Approve it and read the receipt.
 
 ## Session 4 · A2UI

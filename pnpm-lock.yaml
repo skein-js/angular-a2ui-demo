@@ -263,6 +263,9 @@ importers:
       '@json-render/core':
         specifier: 0.23.2
         version: 0.23.2(zod@4.6.7)
+      '@langchain/angular':
+        specifier: 1.2.15
+        version: 1.2.15(@angular/core@22.2.3(@angular/compiler@22.2.3)(rxjs@7.8.2))(@langchain/core@1.5.2(ws@8.23.1))
       '@langchain/core':
         specifier: 1.5.2
         version: 1.5.2(ws@8.23.1)
@@ -1830,6 +1833,12 @@ packages:
     engines: {node: '>=10.0'}
     peerDependencies:
       tslib: '2'
+
+  '@langchain/angular@1.2.15':
+    resolution: {integrity: sha512-4y0WqeZBImULKPSADgZnNBlo3v+ZhBnjQ/h5aKSAi/QWC2mEmyZZs3PsoRmjBIkf08e890xYlNnShGbenJM5jA==}
+    peerDependencies:
+      '@angular/core': ^18.0.0 || ^19.0.0 || ^20.0.0 || ^21.0.0
+      '@langchain/core': ^1.1.48
 
   '@langchain/core@1.5.2':
     resolution: {integrity: sha512-qWVSMSnLu/7VQP0vqGCO+rj62LYONOZw1Yhy7pfN7WTOhyx827FSANvexFYQs64Cq8j2dQg8GiGHcBKpnrrB2w==}
@@ -8239,6 +8248,15 @@ snapshots:
       '@jsonjoy.com/buffers': 17.67.0(tslib@2.8.1)
       '@jsonjoy.com/codegen': 17.67.0(tslib@2.8.1)
       tslib: 2.8.1
+
+  '@langchain/angular@1.2.15(@angular/core@22.2.3(@angular/compiler@22.2.3)(rxjs@7.8.2))(@langchain/core@1.5.2(ws@8.23.1))':
+    dependencies:
+      '@angular/core': 22.2.3(@angular/compiler@22.2.3)(rxjs@7.8.2)
+      '@langchain/core': 1.5.2(ws@8.23.1)
+      '@langchain/langgraph-sdk': 1.17.0(@langchain/core@1.5.2(ws@8.23.1))
+    transitivePeerDependencies:
+      - react
+      - react-dom
 
   '@langchain/core@1.5.2(ws@8.23.1)':
     dependencies:

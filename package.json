@@ -23,6 +23,7 @@
     "@angular/platform-browser": "22.2.3",
     "@angular/router": "22.2.3",
     "@json-render/core": "0.23.2",
+    "@langchain/angular": "1.2.15",
     "@langchain/core": "1.5.2",
     "@langchain/google": "0.2.18",
     "@langchain/langgraph": "1.7.7",

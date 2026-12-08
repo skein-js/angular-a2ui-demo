@@ -45,6 +45,7 @@ export const categoryAction = z.object({
 });
 export const chatRequest = z.object({
   renderer,
+  requestId: z.uuid().optional(),
   turn: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('text'), text: notes }),
     z.object({ kind: z.literal('category'), detail: categoryAction }),
@@ -100,8 +101,11 @@ export const session = z.object({
   status: z.string(),
   runId: z.uuid().nullable(),
   runStatus: z.string().nullable(),
+  request: chatRequest.nullable().optional(),
+  interruptId: z.string().nullable().optional(),
   messages: z.array(
     z.object({
+      id: z.string().optional(),
       role: z.enum(['user', 'assistant']),
       text: z.string(),
       attachment: reply.nullable().optional(),

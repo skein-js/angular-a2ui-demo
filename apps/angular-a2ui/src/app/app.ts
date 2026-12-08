@@ -27,25 +27,36 @@ class A2uiResult implements OnDestroy {
     shopSurfaceId(this.result().id),
   );
   private readonly renderer = inject(A2uiRendererService);
-  private initialized = false;
+  private mountedSurface?: string;
 
   constructor() {
     inject(SurfaceActions)
       .category.pipe(takeUntilDestroyed())
-      .subscribe((event) => this.selected.emit(event));
+      .subscribe((event) => {
+        if (event.replyId === this.result().id) this.selected.emit(event);
+      });
     effect(() => {
       const messages = this.result().wire;
       if (!Array.isArray(messages)) return;
-      this.renderer.processMessages(
-        this.initialized ? messages.slice(1) : messages,
-      );
-      this.initialized = true;
+      const surfaceId = this.surfaceId();
+      if (surfaceId === this.mountedSurface) {
+        this.renderer.processMessages(messages.slice(1));
+        return;
+      }
+      this.removeSurface();
+      this.renderer.processMessages(messages);
+      this.mountedSurface = surfaceId;
     });
   }
 
   ngOnDestroy() {
+    this.removeSurface();
+  }
+
+  private removeSurface() {
+    if (!this.mountedSurface) return;
     this.renderer.processMessages([
-      { version: '1.0', deleteSurface: { surfaceId: this.surfaceId() } },
+      { version: '1.0', deleteSurface: { surfaceId: this.mountedSurface } },
     ]);
   }
 }

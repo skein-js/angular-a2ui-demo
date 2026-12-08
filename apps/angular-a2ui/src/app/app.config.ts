@@ -1,16 +1,18 @@
 import {
   ApplicationConfig,
+  Injectable,
   inject,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideA2UI } from '@a2ui/angular';
 import { Subject } from 'rxjs';
-import { Injectable } from '@angular/core';
+import { z } from 'zod';
+import { categoryAction } from '../../../../libs/contracts/src/shop';
 import { shopCatalog } from './catalog';
 
 @Injectable({ providedIn: 'root' })
 export class SurfaceActions {
-  readonly category = new Subject<unknown>();
+  readonly category = new Subject<z.infer<typeof categoryAction>>();
 }
 
 export const appConfig: ApplicationConfig = {
@@ -22,8 +24,11 @@ export const appConfig: ApplicationConfig = {
         catalogs: [shopCatalog],
         useUniversalComponents: false,
         actionHandler: (event) => {
-          if (event.name === 'open_category')
-            actions.category.next({ action: event.name, ...event.context });
+          const category = categoryAction.safeParse({
+            ...event.context,
+            action: event.name,
+          });
+          if (category.success) actions.category.next(category.data);
         },
       };
     }),

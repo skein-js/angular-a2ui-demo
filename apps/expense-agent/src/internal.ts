@@ -20,6 +20,7 @@ export function runtime(
   method = 'GET',
   body?: unknown,
   idempotencyKey?: string,
+  signal?: AbortSignal,
 ) {
   const headers = new Headers({ [internalHeader]: token });
   if (body !== undefined) headers.set('content-type', 'application/json');
@@ -27,6 +28,7 @@ export function runtime(
   return fetch(internalOrigin + path, {
     method,
     headers,
+    signal,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }

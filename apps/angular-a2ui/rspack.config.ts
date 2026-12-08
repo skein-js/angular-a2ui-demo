@@ -26,7 +26,7 @@ export default createConfig(
           {
             type: 'initial',
             maximumWarning: '850kb',
-            maximumError: '1mb',
+            maximumError: '1.6mb',
           },
           {
             type: 'anyComponentStyle',

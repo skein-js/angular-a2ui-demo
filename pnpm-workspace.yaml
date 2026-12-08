@@ -1,8 +1,13 @@
 allowBuilds:
-  "@parcel/watcher": false
+  '@parcel/watcher': false
   '@nx/angular-rspack-compiler': true
   '@swc/core': true
   esbuild: true
   lmdb: true
   msgpackr-extract: true
   nx: true
+
+# The SDK uses Angular 22 in its own tests. This demo verifies the pinned pair.
+peerDependencyRules:
+  allowedVersions:
+    '@langchain/angular@1.2.15>@angular/core': '22.2.3'

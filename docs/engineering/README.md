@@ -8,7 +8,7 @@
 
 ## Runtime and data
 
-Skein JS stores runs and thread checkpoints in the `skein` PostgreSQL database and queues runs through Redis. The demo sends new turns as queued runs and follows progress with SSE. The browser reads a persisted snapshot to restore its transcript and the current view. The browser sends a decision and proposal ID. The graph resumes from its checkpoint, reads the approved proposal there, and applies it transactionally. A receipt keyed by approval ID makes duplicate application safe.
+Skein JS stores runs and thread checkpoints in the `skein` PostgreSQL database and queues runs through Redis. The shared Angular chat uses the LangChain SDK’s `injectStream` to submit queued turns and follow progress over SSE. The shop API exposes the SDK’s thread-stream operations and a typed snapshot for restoring the transcript and renderer payloads. The chat resumes an interrupt with `stream.respond`, passing the persisted interrupt ID and the reviewed proposal ID. The graph resumes from its checkpoint, reads the approved proposal there, and applies it transactionally. A receipt keyed by approval ID makes duplicate application safe.
 
 The `shop` PostgreSQL database is initialized by the ordered SQL files in `database`. The read tools use parameterized queries as `shop_reader`. Model-written queries use only `shop_sql`, which has SELECT on the approved reporting views. Check the parsed query, run it read-only with a timeout, and cap the returned rows. Only approved actions use `shop_writer`. Admin and runtime credentials stay server-side.
 

@@ -1,4 +1,7 @@
 import { NgTemplateOutlet, JsonPipe } from '@angular/common';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { injectChannelEffect, injectStream } from '@langchain/angular';
+import { firstValueFrom } from 'rxjs';
 import {
   ChangeDetectionStrategy,
   ElementRef,
@@ -17,6 +20,7 @@ import {
 import { z } from 'zod';
 import {
   categoryAction,
+  chatRequest,
   decision,
   session,
   type Renderer,
@@ -24,35 +28,27 @@ import {
   type Session,
 } from '../../contracts/src/shop';
 
-const api = 'http://127.0.0.1:2024/api/shop/sessions';
-const received = z.object({ run_id: z.uuid() });
-const pendingStatuses = ['pending', 'running'];
 import { ShopRail } from './shop-rail';
+
+const shopApi = 'http://127.0.0.1:2024/api/shop';
+const pendingStatuses = ['pending', 'running'];
+const progressEvent = z.object({ payload: z.object({ status: z.string() }) });
+type ChatRequest = z.infer<typeof chatRequest>;
+type Decision = z.infer<typeof decision>;
+type Operation =
+  { request: ChatRequest; outgoing: string } | { decision: Decision };
 
 interface ResultContext {
   $implicit: Reply;
   category: (detail: unknown) => void;
 }
 
-async function send(path: string, data?: unknown) {
-  const result = await fetch(
-    api + path,
-    data === undefined
-      ? undefined
-      : {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(data),
-        },
-  );
-  const value = await result.json();
-  if (!result.ok)
-    throw new Error(
-      typeof value?.error === 'string'
-        ? value.error
-        : 'Could not reach the shop assistant.',
-    );
-  return value as unknown;
+function errorText(error: unknown) {
+  if (error instanceof HttpErrorResponse) {
+    const response = z.object({ error: z.string() }).safeParse(error.error);
+    return response.data?.error ?? 'Could not reach the shop assistant.';
+  }
+  return error instanceof Error ? error.message : 'The request failed.';
 }
 
 @Component({
@@ -66,7 +62,12 @@ async function send(path: string, data?: unknown) {
           <p class="eyebrow">{{ label() }} · Skein JS</p>
           <h1>Asha’s Shop Companion</h1>
         </div>
-        <button class="secondary" type="button" (click)="reset()">
+        <button
+          class="secondary"
+          type="button"
+          [disabled]="busy()"
+          (click)="reset()"
+        >
           New chat
         </button>
       </header>
@@ -82,7 +83,10 @@ async function send(path: string, data?: unknown) {
             aria-label="Conversation"
             #messagesPanel
           >
-            @for (message of state()?.messages ?? []; track $index) {
+            @for (
+              message of state()?.messages ?? [];
+              track message.id ?? $index
+            ) {
               <article class="bubble" [class.user]="message.role === 'user'">
                 <strong>{{
                   message.role === 'user' ? 'Asha' : 'Assistant'
@@ -276,12 +280,30 @@ export class ShopChat implements OnInit {
   protected readonly blocked = computed(
     () => this.busy() || this.approval() !== null,
   );
-  private stream?: EventSource;
+  private readonly http = inject(HttpClient);
+  private readonly threadId = signal<string | null>(null);
+  private readonly stream = injectStream<{ request: ChatRequest }>({
+    assistantId: 'shop',
+    apiUrl: shopApi + '/sdk',
+    threadId: this.threadId,
+    optimistic: false,
+    onThreadId: (id) => {
+      this.threadId.set(id);
+      localStorage.setItem(this.storageKey, id);
+    },
+  });
   private generation = 0;
-  private previous?: { endpoint: string; data: unknown; outgoing: string };
+  private previous?: Operation;
   private readonly destroy = inject(DestroyRef);
 
   constructor() {
+    injectChannelEffect(this.stream, ['custom'], {
+      onEvent: (event) => {
+        const value = progressEvent.safeParse(event.params.data);
+        if (this.busy() && value.success)
+          this.status.set(value.data.payload.status);
+      },
+    });
     afterRenderEffect(() => {
       this.messageCount();
       this.outgoing();
@@ -290,7 +312,6 @@ export class ShopChat implements OnInit {
     });
     this.destroy.onDestroy(() => {
       this.generation += 1;
-      this.stream?.close();
     });
   }
 
@@ -304,7 +325,10 @@ export class ShopChat implements OnInit {
 
   ngOnInit() {
     const saved = localStorage.getItem(this.storageKey);
-    if (saved) void this.restore(saved);
+    if (saved) {
+      this.threadId.set(saved);
+      void this.restore(saved);
+    }
   }
 
   get storageKey() {
@@ -319,59 +343,78 @@ export class ShopChat implements OnInit {
   protected async ask(text: string) {
     if (!text.trim() || this.blocked()) return;
     this.draft.set('');
-    await this.start(
-      '/turns',
-      { renderer: this.format(), turn: { kind: 'text', text: text.trim() } },
-      text.trim(),
-    );
+    await this.start({
+      request: {
+        renderer: this.format(),
+        requestId: crypto.randomUUID(),
+        turn: { kind: 'text', text: text.trim() },
+      },
+      outgoing: text.trim(),
+    });
   }
 
   protected readonly requestCategory = (value: unknown) => {
     const parsed = categoryAction.safeParse(value);
     if (!parsed.success || this.blocked()) return;
-    void this.start(
-      '/turns',
-      {
+    void this.start({
+      request: {
         renderer: this.format(),
+        requestId: crypto.randomUUID(),
         turn: { kind: 'category', detail: parsed.data },
       },
-      'Show ' + parsed.data.category + ' expenses.',
-    );
+      outgoing: 'Show ' + parsed.data.category + ' expenses.',
+    });
   };
 
   protected decide(kind: 'approve' | 'reject', approvalId: string) {
     if (!this.busy())
-      void this.start(
-        '/decisions',
-        decision.parse({ decision: kind, approvalId }),
-      );
+      void this.start({ decision: { decision: kind, approvalId } });
   }
 
   protected revise(event: Event, approvalId: string) {
     event.preventDefault();
     if (this.busy() || !this.revision().trim()) return;
-    const input = decision.parse({
+    const choice = decision.parse({
       decision: 'revise',
       approvalId,
       note: this.revision().trim(),
     });
     this.revision.set('');
     this.revising.set(false);
-    void this.start('/decisions', input);
+    void this.start({ decision: choice });
   }
 
-  protected retry() {
-    if (this.previous && !this.busy())
-      void this.start(
-        this.previous.endpoint,
-        this.previous.data,
-        this.previous.outgoing,
-      );
+  protected async retry() {
+    if (this.busy()) return;
+    const id = this.threadId();
+    const previous = this.previous;
+    if (id) {
+      const result = await this.restore(id);
+      if (result === undefined) return;
+      if (result === null) {
+        if (previous) await this.start(previous);
+        return;
+      }
+      if (!previous || result.status === 'busy') return;
+      if (
+        'decision' in previous &&
+        this.approval()?.approvalId !== previous.decision.approvalId
+      )
+        return;
+      if (
+        'request' in previous &&
+        result.status !== 'error' &&
+        result.request?.requestId === previous.request.requestId
+      )
+        return;
+    }
+    if (previous) await this.start(previous);
   }
 
   protected reset() {
     this.generation += 1;
-    this.stream?.close();
+    this.threadId.set(null);
+    this.previous = undefined;
     localStorage.removeItem(this.storageKey);
     this.state.set(null);
     this.error.set('');
@@ -381,16 +424,17 @@ export class ShopChat implements OnInit {
     this.outgoing.set('');
     this.request.set(null);
     this.revising.set(false);
+    this.revision.set('');
+    this.draft.set('');
   }
 
   private async load(id: string, token: number, runId?: string) {
     const result = session.parse(
-      await send(
-        '/' +
-          id +
-          '?renderer=' +
-          this.format() +
-          (runId ? '&run=' + runId : ''),
+      await firstValueFrom(
+        this.http.get(shopApi + '/sessions/' + id, {
+          params: { renderer: this.format(), ...(runId ? { run: runId } : {}) },
+          timeout: 8000,
+        }),
       ),
     );
     if (token === this.generation) {
@@ -400,49 +444,72 @@ export class ShopChat implements OnInit {
     return result;
   }
 
-  private async restore(id: string) {
+  private async restore(id: string): Promise<Session | null | undefined> {
     const token = this.generation;
-    this.busy.set(true);
-    try {
-      const loaded = await this.load(id, token);
-      if (loaded.runId && pendingStatuses.includes(loaded.runStatus ?? '')) {
-        await this.watch(id, loaded.runId, token);
-      }
-    } catch (error) {
-      if (token === this.generation)
-        this.error.set(
-          error instanceof Error
-            ? error.message
-            : 'Could not reopen this chat.',
-        );
-    } finally {
-      if (token === this.generation) this.busy.set(false);
-    }
-  }
-
-  private async start(endpoint: string, data: unknown, outgoing = '') {
-    const token = this.generation;
-    this.previous = { endpoint, data, outgoing };
     this.busy.set(true);
     this.error.set('');
     this.canRetry.set(false);
-    this.outgoing.set(outgoing);
-    this.status.set('Queueing the request…');
-    this.request.set(data);
     try {
-      let id = this.state()?.id ?? localStorage.getItem(this.storageKey);
-      if (!id) {
-        id = z.object({ id: z.uuid() }).parse(await send('', {})).id;
-        if (token !== this.generation) return;
-        localStorage.setItem(this.storageKey, id);
+      const loaded = await this.settle(await this.load(id, token), token);
+      if (token !== this.generation) return;
+      this.request.set(loaded.request ?? null);
+      return loaded;
+    } catch (error) {
+      if (token !== this.generation) return;
+      if (error instanceof HttpErrorResponse && error.status === 404) {
+        // The SDK can assign a thread ID before Skein accepts the first turn.
+        this.state.set(null);
+        this.request.set(null);
+        return null;
       }
-      const accepted = received.parse(await send('/' + id + endpoint, data));
-      await this.watch(id, accepted.run_id, token);
+      this.error.set(errorText(error));
+      this.canRetry.set(true);
+      return undefined;
+    } finally {
+      if (token === this.generation) {
+        this.busy.set(false);
+        this.status.set('');
+      }
+    }
+  }
+
+  private async start(operation: Operation) {
+    const token = this.generation;
+    this.previous = operation;
+    this.busy.set(true);
+    this.error.set('');
+    this.canRetry.set(false);
+    this.outgoing.set('request' in operation ? operation.outgoing : '');
+    this.status.set('Queueing the request…');
+    this.request.set(
+      'request' in operation ? operation.request : operation.decision,
+    );
+    try {
+      if ('request' in operation) {
+        await this.stream.submit({ request: operation.request });
+      } else {
+        const interruptId = this.state()?.interruptId;
+        if (!interruptId)
+          throw new Error('Retry to reconnect to the pending approval.');
+        await this.stream.respond(operation.decision, { interruptId });
+      }
+      if (token !== this.generation) return;
+      const id = this.stream.threadId();
+      if (this.stream.error()) throw this.stream.error();
+      if (!id) throw new Error('Could not open a shop chat.');
+      const result = await this.settle(
+        await this.load(id, token),
+        token,
+        operation,
+      );
+      if (token !== this.generation) return;
+      if (result.status === 'error')
+        throw new Error(
+          'The agent run failed. Check the backend log and retry.',
+        );
     } catch (error) {
       if (token === this.generation) {
-        this.error.set(
-          error instanceof Error ? error.message : 'The request failed.',
-        );
+        this.error.set(errorText(error));
         this.canRetry.set(true);
       }
     } finally {
@@ -454,48 +521,34 @@ export class ShopChat implements OnInit {
     }
   }
 
-  private async watch(id: string, runId: string, token: number) {
-    if (token !== this.generation) return;
-    const stream = new EventSource(api + '/' + id + '/events/' + runId);
-    this.stream = stream;
-    stream.addEventListener('custom', (event: MessageEvent<string>) => {
-      const value = z
-        .object({ status: z.string() })
-        .safeParse(JSON.parse(event.data));
-      if (value.success && token === this.generation)
-        this.status.set(value.data.status);
-    });
-    stream.onerror = () => stream.close();
-    try {
-      for (
-        let attempt = 0;
-        attempt < 100 && token === this.generation;
-        attempt += 1
-      ) {
-        const current = await this.load(id, token, runId);
-        if (
-          current.runId === runId &&
+  private async settle(initial: Session, token: number, operation?: Operation) {
+    let current = initial;
+    for (
+      let attempt = 0;
+      attempt < 100 && token === this.generation;
+      attempt += 1
+    ) {
+      const observed =
+        !operation ||
+        ('request' in operation
+          ? current.request?.requestId === operation.request.requestId
+          : current.reply?.view?.kind !== 'approval' ||
+            current.reply.view.data.approvalId !==
+              operation.decision.approvalId);
+      if (
+        current.status === 'error' ||
+        (observed &&
           current.status !== 'busy' &&
-          !pendingStatuses.includes(current.runStatus ?? '')
-        ) {
-          if (
-            current.runStatus === 'error' ||
-            current.runStatus === 'timeout'
-          ) {
-            throw new Error(
-              'The agent run failed. Check the backend log and retry.',
-            );
-          }
-          return;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-      }
-      if (token === this.generation)
-        throw new Error(
-          'This run is taking longer than expected. Reload the chat to reconnect.',
-        );
-    } finally {
-      stream.close();
+          !pendingStatuses.includes(current.runStatus ?? ''))
+      )
+        return current;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      if (token !== this.generation) return current;
+      current = await this.load(initial.id, token, current.runId ?? undefined);
     }
+    if (token !== this.generation) return current;
+    throw new Error(
+      'This run is taking longer than expected. Retry to reconnect.',
+    );
   }
 }

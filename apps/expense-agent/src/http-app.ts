@@ -13,15 +13,47 @@ import { encode } from './wire.js';
 
 const id = z.uuid();
 const lane = z.object({ status: z.string(), values: z.unknown().optional() });
-const checkpoint = z.object({ values: z.unknown().optional() });
+const checkpoint = z.object({
+  values: z.unknown().optional(),
+  tasks: z
+    .array(
+      z.object({
+        interrupts: z
+          .array(z.object({ id: z.string(), value: z.unknown() }))
+          .default([]),
+      }),
+    )
+    .default([]),
+});
 const runRecord = z.object({ run_id: id, status: z.string() });
+const sdkCommand = z.object({
+  id: z.int().nonnegative(),
+  method: z.enum(['run.start', 'input.respond']),
+  params: z.record(z.string(), z.unknown()),
+});
+const sdkTurn = z.object({ request: chatRequest });
+const sdkResponse = z.object({
+  interrupt_id: z.string().min(1),
+  response: decision,
+});
+const eventSubscription = z.object({
+  channels: z.array(z.string().max(80)).max(24),
+  namespaces: z
+    .array(z.array(z.string().max(100)).max(8))
+    .max(16)
+    .optional(),
+  depth: z.int().min(0).max(8).optional(),
+  since: z.int().nonnegative().optional(),
+});
 const checkpointValues = z.object({
   messages: z.array(z.unknown()).default([]),
+  request: chatRequest.optional(),
   reply: reply.nullable().optional(),
   trace: z.array(traceRecord).default([]),
   pending: z.object({ approvalId: id }).nullable().optional(),
 });
 const message = z.object({
+  id: z.string().optional(),
   type: z.enum(['human', 'ai']),
   content: z.union([
     z.string(),
@@ -60,11 +92,23 @@ async function body(response: Response): Promise<unknown> {
   return response.json();
 }
 
-async function values(threadId: string) {
+async function threadCheckpoint(threadId: string) {
   const response = await runtime('/threads/' + threadId + '/state');
-  if (response.status === 404) return checkpointValues.parse({});
-  const state = checkpoint.parse(await body(response));
-  return checkpointValues.parse(state.values ?? {});
+  const state = checkpoint.parse(
+    response.status === 404 ? {} : await body(response),
+  );
+  const values = checkpointValues.parse(state.values ?? {});
+  const interruptId =
+    state.tasks
+      .flatMap((task) => task.interrupts)
+      .find((item) => {
+        const pending = z.object({ approvalId: id }).safeParse(item.value);
+        return (
+          pending.success &&
+          pending.data.approvalId === values.pending?.approvalId
+        );
+      })?.id ?? null;
+  return { ...values, interruptId };
 }
 
 async function findActiveRun(path: string) {
@@ -87,7 +131,7 @@ async function snapshot(
   const path = '/threads/' + threadId;
   const metadata = lane.parse(await body(await runtime(path)));
   const [state, run] = await Promise.all([
-    values(threadId),
+    threadCheckpoint(threadId),
     watchedRun
       ? runtime(path + '/runs/' + watchedRun)
           .then(body)
@@ -99,7 +143,7 @@ async function snapshot(
   const messages = state.messages.flatMap((raw) => {
     const parsed = message.safeParse(raw);
     if (!parsed.success || parsed.data.tool_calls?.length) return [];
-    const { content, type, additional_kwargs } = parsed.data;
+    const { id: messageId, content, type, additional_kwargs } = parsed.data;
     const text =
       typeof content === 'string'
         ? content
@@ -114,7 +158,14 @@ async function snapshot(
       metadata.status !== 'busy';
     const attachment = saved?.view ? encode(saved, format, active) : null;
     return text
-      ? [{ text, role: type === 'human' ? 'user' : 'assistant', attachment }]
+      ? [
+          {
+            id: messageId,
+            text,
+            role: type === 'human' ? 'user' : 'assistant',
+            attachment,
+          },
+        ]
       : [];
   });
   const latest = state.reply ?? null;
@@ -132,6 +183,8 @@ async function snapshot(
     status: metadata.status,
     runId: run?.run_id ?? null,
     runStatus: run?.status ?? null,
+    request: state.request ?? null,
+    interruptId: state.interruptId,
     messages,
     reply: encode(state.reply ?? null, format),
     trace: state.trace,
@@ -149,8 +202,80 @@ async function createRun(threadId: string, data: unknown, key?: string) {
   );
 }
 
+async function dispatchSdk(request: Request, pieces: string[]) {
+  if (request.method === 'GET' && pieces.length === 1 && pieces[0] === 'info')
+    return runtime('/info');
+
+  const [resource, rawId, action, subpath] = pieces;
+  if (resource !== 'threads')
+    return json({ error: 'Unknown shop route.' }, 404);
+  const threadId = id.parse(rawId);
+  const path = '/threads/' + threadId;
+  if (pieces.length === 3 && action === 'state' && request.method === 'GET')
+    return runtime(path + '/state');
+  if (pieces.length === 3 && action === 'history' && request.method === 'POST')
+    return runtime(path + '/history', 'POST', { limit: 1 });
+
+  if (
+    request.method === 'POST' &&
+    pieces.length === 4 &&
+    action === 'stream' &&
+    subpath === 'events'
+  ) {
+    const subscription = eventSubscription.parse(await request.json());
+    return runtime(
+      path + '/stream/events',
+      'POST',
+      subscription,
+      undefined,
+      request.signal,
+    );
+  }
+  if (request.method !== 'POST' || pieces.length !== 3 || action !== 'commands')
+    return json({ error: 'Unknown shop route.' }, 404);
+
+  const command = sdkCommand.parse(await request.json());
+  if (command.method === 'run.start') {
+    const input = sdkTurn.parse(command.params['input']);
+    return runtime(path + '/commands', 'POST', {
+      id: command.id,
+      method: command.method,
+      params: {
+        input,
+        assistant_id: 'shop',
+        if_thread_status: ['idle', 'error'],
+        multitask_strategy: 'reject',
+      },
+    });
+  }
+
+  const params = sdkResponse.parse(command.params);
+  const state = await threadCheckpoint(threadId);
+  if (
+    state.pending?.approvalId !== params.response.approvalId ||
+    state.interruptId !== params.interrupt_id
+  )
+    return json({
+      type: 'error',
+      id: command.id,
+      error: 'stale_proposal',
+      message: 'That proposal is no longer pending.',
+    });
+  return runtime(path + '/commands', 'POST', {
+    id: command.id,
+    method: command.method,
+    params: {
+      ...params,
+      assistant_id: 'shop',
+      if_thread_status: ['interrupted'],
+      multitask_strategy: 'reject',
+    },
+  });
+}
+
 async function dispatch(request: Request, url: URL) {
   const pieces = url.pathname.slice('/api/shop/'.length).split('/');
+  if (pieces[0] === 'sdk') return dispatchSdk(request, pieces.slice(1));
   if (
     pieces[0] === 'sessions' &&
     pieces.length === 1 &&
@@ -194,7 +319,7 @@ async function dispatch(request: Request, url: URL) {
   ) {
     const choice = decision.parse(await request.json());
     const key = choice.approvalId + ':' + choice.decision;
-    const state = await values(threadId);
+    const state = await threadCheckpoint(threadId);
     // The queued resume only receives a decision. The approved data comes from the checkpoint.
     if (state.pending && state.pending.approvalId !== choice.approvalId) {
       return json({ error: 'That proposal is no longer pending.' }, 409);
