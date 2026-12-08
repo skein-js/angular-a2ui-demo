@@ -1,0 +1,31 @@
+{
+  "name": "angular-a2ui",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "shop",
+  "sourceRoot": "apps/angular-a2ui/src",
+  "tags": ["platform:web"],
+  "targets": {
+    "serve-static": {
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": ["build"],
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "angular-a2ui:build",
+        "port": 4202,
+        "spa": true
+      }
+    },
+    "serve": {
+      "options": {
+        "port": 4202
+      }
+    },
+    "typecheck": {
+      "command": "ngc --noEmit -p apps/angular-a2ui/tsconfig.app.json"
+    }
+  }
+}

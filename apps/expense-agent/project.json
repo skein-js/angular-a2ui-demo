@@ -1,0 +1,26 @@
+{
+  "name": "expense-agent",
+  "projectType": "application",
+  "sourceRoot": "apps/expense-agent/src",
+  "tags": ["platform:node"],
+  "targets": {
+    "dev": {
+      "continuous": true,
+      "cache": false,
+      "command": "skein dev --no-reload --host 127.0.0.1 --port 2024 --store postgres --queue redis --no-console --run-timeout 90000"
+    },
+    "build": {
+      "command": "skein build --artifact-only -c langgraph.json",
+      "outputs": ["{workspaceRoot}/.skein/build"]
+    },
+    "typecheck": {
+      "command": "tsc --noEmit -p apps/expense-agent/tsconfig.json"
+    },
+    "lint": { "command": "eslint apps/expense-agent libs/contracts" },
+    "test": { "command": "vitest run apps/expense-agent/tests/unit" },
+    "test-integration": {
+      "cache": false,
+      "command": "vitest run apps/expense-agent/tests/integration"
+    }
+  }
+}

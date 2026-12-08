@@ -1,0 +1,11 @@
+CREATE ROLE skein_runtime LOGIN PASSWORD 'local-skein';
+CREATE ROLE shop_reader LOGIN PASSWORD 'local-reader';
+CREATE ROLE shop_sql LOGIN PASSWORD 'local-sql';
+CREATE ROLE shop_writer LOGIN PASSWORD 'local-writer';
+CREATE DATABASE skein OWNER skein_runtime;
+CREATE DATABASE shop;
+REVOKE CONNECT, TEMPORARY ON DATABASE shop, skein FROM PUBLIC;
+GRANT CONNECT ON DATABASE shop TO shop_reader, shop_sql, shop_writer;
+ALTER ROLE shop_sql IN DATABASE shop SET default_transaction_read_only = on;
+ALTER ROLE shop_sql IN DATABASE shop SET statement_timeout = '1500ms';
+ALTER ROLE shop_sql IN DATABASE shop SET search_path = pg_catalog;

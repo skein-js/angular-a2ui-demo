@@ -1,0 +1,20 @@
+{
+  "graphs": { "shop": "./apps/expense-agent/src/graph.ts:graph" },
+  "env": ".env",
+  "auth": { "path": "./apps/expense-agent/src/auth.ts:auth" },
+  "http": {
+    "app": "./apps/expense-agent/src/http-app.ts:app",
+    "cors": {
+      "allow_origins": [
+        "http://localhost:4200",
+        "http://localhost:4201",
+        "http://localhost:4202",
+        "http://127.0.0.1:4200",
+        "http://127.0.0.1:4201",
+        "http://127.0.0.1:4202"
+      ],
+      "allow_methods": ["GET", "POST", "OPTIONS"],
+      "allow_headers": ["content-type"]
+    }
+  }
+}

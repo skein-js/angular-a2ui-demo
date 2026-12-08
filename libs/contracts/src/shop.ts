@@ -1,0 +1,133 @@
+import { z } from 'zod';
+
+export const renderer = z.enum(['native', 'json-render', 'a2ui']);
+export type Renderer = z.infer<typeof renderer>;
+export const month = z.enum(['2026-10', '2026-11']);
+export const category = z.enum(['Stock', 'Wages', 'Rent', 'Utilities']);
+const key = z.string().trim().min(1).max(80);
+const notes = z.string().trim().min(1).max(1200);
+const amount = z.int().min(1).max(1_000_000);
+const quantity = z.int().min(1).max(500);
+export const proposal = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('purchase'),
+    sku: key,
+    supplierId: key,
+    quantity,
+  }),
+  z.object({ kind: z.literal('receive'), orderId: key }),
+  z.object({ kind: z.literal('price'), sku: key, price: amount }),
+  z.object({ kind: z.literal('reserve'), sku: key, customerId: key, quantity }),
+  z.object({ kind: z.literal('cancel'), orderId: key }),
+  z.object({ kind: z.literal('report'), month, title: key, notes }),
+  z.object({
+    kind: z.literal('review'),
+    title: key,
+    notes,
+    expenseId: key.nullable(),
+  }),
+]);
+export type Proposal = z.infer<typeof proposal>;
+export const decision = z.discriminatedUnion('decision', [
+  z.object({ decision: z.literal('approve'), approvalId: z.uuid() }),
+  z.object({ decision: z.literal('reject'), approvalId: z.uuid() }),
+  z.object({
+    decision: z.literal('revise'),
+    approvalId: z.uuid(),
+    note: notes,
+  }),
+]);
+export const categoryAction = z.object({
+  action: z.literal('open_category'),
+  replyId: z.uuid(),
+  category,
+  month,
+});
+export const chatRequest = z.object({
+  renderer,
+  turn: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('text'), text: notes }),
+    z.object({ kind: z.literal('category'), detail: categoryAction }),
+  ]),
+});
+const cell = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export const table = z.object({
+  title: z.string(),
+  rows: z.array(z.record(z.string(), cell)),
+});
+export type Table = z.infer<typeof table>;
+export const breakdown = z.object({
+  month,
+  total: z.int().nonnegative(),
+  categories: z.array(
+    z.object({ category, amount: z.int().nonnegative(), share: z.number() }),
+  ),
+});
+export type Breakdown = z.infer<typeof breakdown>;
+export const approval = z.object({
+  approvalId: z.uuid(),
+  title: z.string(),
+  details: z.array(z.string()),
+});
+export const view = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('breakdown'), data: breakdown }),
+  z.object({ kind: z.literal('table'), data: table }),
+  z.object({ kind: z.literal('approval'), data: approval }),
+]);
+export type ShopView = z.infer<typeof view>;
+export type ApprovalView = z.infer<typeof approval>;
+export const receipt = z.object({
+  reference: z.string(),
+  summary: z.string(),
+  amount: z.number().nullable(),
+});
+export type Receipt = z.infer<typeof receipt>;
+export const reply = z.object({
+  id: z.uuid(),
+  text: z.string(),
+  view: view.nullable(),
+  wire: z.unknown().optional(),
+});
+export type Reply = z.infer<typeof reply>;
+export const traceRecord = z.object({
+  tool: z.string(),
+  request: z.unknown(),
+  result: z.unknown(),
+});
+export type TraceRecord = z.infer<typeof traceRecord>;
+export const session = z.object({
+  id: z.uuid(),
+  status: z.string(),
+  runId: z.uuid().nullable(),
+  runStatus: z.string().nullable(),
+  messages: z.array(
+    z.object({
+      role: z.enum(['user', 'assistant']),
+      text: z.string(),
+      attachment: reply.nullable().optional(),
+    }),
+  ),
+  reply: reply.nullable(),
+  trace: z.array(traceRecord),
+});
+export type Session = z.infer<typeof session>;
+
+export function currency(amount: number) {
+  return (
+    'KSh ' +
+    new Intl.NumberFormat('en-KE', { maximumFractionDigits: 2 }).format(amount)
+  );
+}
+
+export function percent(share: number) {
+  return new Intl.NumberFormat('en-KE', {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  }).format(share);
+}
+
+export const shopCatalogId =
+  'https://github.com/skein-js/angular-a2ui-demo/catalogs/shop/v1';
+export function shopSurfaceId(replyId: string) {
+  return 'shop_' + replyId.replaceAll('-', '');
+}

@@ -1,0 +1,26 @@
+{
+  "name": "angular-native",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "shop",
+  "sourceRoot": "apps/angular-native/src",
+  "tags": ["platform:web"],
+  "targets": {
+    "serve-static": {
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": ["build"],
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "angular-native:build",
+        "port": 4200,
+        "spa": true
+      }
+    },
+    "typecheck": {
+      "command": "ngc --noEmit -p apps/angular-native/tsconfig.app.json"
+    }
+  }
+}

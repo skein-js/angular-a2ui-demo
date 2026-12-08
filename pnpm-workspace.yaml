@@ -1,0 +1,8 @@
+allowBuilds:
+  "@parcel/watcher": false
+  '@nx/angular-rspack-compiler': true
+  '@swc/core': true
+  esbuild: true
+  lmdb: true
+  msgpackr-extract: true
+  nx: true
