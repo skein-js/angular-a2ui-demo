@@ -39,6 +39,7 @@ class A2uiResult implements OnDestroy {
       const messages = this.result().wire;
       if (!Array.isArray(messages)) return;
       const surfaceId = this.surfaceId();
+      // The first message creates the surface. Later replies for this ID only update it.
       if (surfaceId === this.mountedSurface) {
         this.renderer.processMessages(messages.slice(1));
         return;

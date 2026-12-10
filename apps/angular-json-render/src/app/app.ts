@@ -23,6 +23,7 @@ class JsonResult {
   protected readonly catalog = catalog;
   protected readonly registry = registry;
   protected readonly spec = computed(() => this.result().wire as Spec);
+  // The spec binds a component event to a named action. Shared chat validates the action details.
   protected readonly handle = (
     action: string,
     params?: Record<string, unknown>,

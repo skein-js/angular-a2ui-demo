@@ -25,6 +25,8 @@ import {
 } from '../../contracts/src/shop';
 
 import { ShopRail } from './shop-rail';
+import { ShopThreads } from './shop-threads';
+import { ThreadHistory } from './thread-history';
 import {
   readThread,
   shopFetch,
@@ -32,6 +34,14 @@ import {
   type ShopThread,
 } from './shop-stream';
 const progressEvent = z.object({ payload: z.object({ status: z.string() }) });
+const threadIdParam = 'thread';
+const threadIdValue = z.uuid();
+
+function parseThreadId(value: unknown) {
+  const parsed = threadIdValue.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
 type ChatRequest = z.infer<typeof chatRequest>;
 type Decision = z.infer<typeof decision>;
 type Operation =
@@ -48,144 +58,152 @@ function errorText(error: unknown) {
 
 @Component({
   selector: 'shop-chat',
-  imports: [NgTemplateOutlet, JsonPipe, ShopRail],
+  imports: [NgTemplateOutlet, JsonPipe, ShopRail, ShopThreads],
+  providers: [ThreadHistory],
+  host: { '(window:popstate)': 'restoreThreadFromUrl()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main>
-      <header class="top">
-        <div>
+    <main class="shop-workspace">
+      <shop-threads
+        [threads]="history.entries()"
+        [activeId]="activeThreadId()"
+        [busy]="busy()"
+        [loading]="history.loading()"
+        [unavailable]="history.unavailable()"
+        [hasMore]="history.hasMore()"
+        (newChat)="newChat()"
+        (selected)="openThread($event)"
+        (retry)="loadThreads()"
+        (loadMore)="loadThreads(true)"
+      />
+      <div class="workspace-body">
+        <header class="top">
           <p class="eyebrow">{{ label() }} · Skein JS</p>
           <h1>Asha’s Shop Companion</h1>
-        </div>
-        <button
-          class="secondary"
-          type="button"
-          [disabled]="busy()"
-          (click)="reset()"
-        >
-          New chat
-        </button>
-      </header>
-      <div class="panes">
-        <section class="conversation" aria-label="Shop chat">
-          <div class="pane-heading">
-            <h2>Shop chat</h2>
-            <span>Synthetic Nairobi shop data</span>
-          </div>
-          <div
-            class="messages"
-            role="log"
-            aria-label="Conversation"
-            #messagesPanel
-          >
-            @for (
-              message of state()?.messages ?? [];
-              track message.id ?? $index
-            ) {
-              <article class="bubble" [class.user]="message.role === 'user'">
-                <strong>{{
-                  message.role === 'user' ? 'Asha' : 'Assistant'
-                }}</strong>
-                <p>{{ message.text }}</p>
-                @if (message.attachment; as reply) {
-                  <div
-                    class="inline-result"
-                    [attr.id]="currentApproval(reply) ? 'pending-review' : null"
-                  >
-                    @if (reply.view?.kind === 'approval') {
-                      <p class="eyebrow review-label">
-                        {{
-                          currentApproval(reply)
-                            ? 'Awaiting your review'
-                            : 'Proposed change'
-                        }}
-                      </p>
-                    }
-                    @if (resultRenderer(); as rendererTemplate) {
-                      <ng-container
-                        [ngTemplateOutlet]="rendererTemplate"
-                        [ngTemplateOutletContext]="{
-                          $implicit: reply,
-                          category: requestCategory,
-                        }"
-                      />
-                    }
-                    @if (currentApproval(reply); as pending) {
-                      <ng-container
-                        [ngTemplateOutlet]="reviewControls"
-                        [ngTemplateOutletContext]="{ $implicit: pending }"
-                      />
-                    }
-                  </div>
-                }
-              </article>
-            } @empty {
-              <p class="empty">Ask about spending, stock, or orders.</p>
-            }
-            @if (outgoing(); as text) {
-              <article class="bubble user">
-                <strong>Asha</strong>
-                <p>{{ text }}</p>
-              </article>
-            }
-          </div>
-          <form class="composer" (submit)="submit($event)">
-            <label class="sr-only" for="prompt"
-              >Message the shop assistant</label
+        </header>
+        <div class="panes">
+          <section class="conversation" aria-label="Shop chat">
+            <div class="pane-heading">
+              <h2>Shop chat</h2>
+              <span>Synthetic Nairobi shop data</span>
+            </div>
+            <div
+              class="messages"
+              role="log"
+              aria-label="Conversation"
+              #messagesPanel
             >
-            <input
-              id="prompt"
-              [value]="draft()"
-              (input)="draft.set(promptInput.value)"
-              #promptInput
-              placeholder="Message the shop assistant"
-              maxlength="1200"
-              [disabled]="blocked()"
-            />
-            <button type="submit" [disabled]="blocked() || !draft().trim()">
-              Send
-            </button>
-          </form>
-          <p class="status" role="status">{{ status() }}</p>
-          @if (error(); as problem) {
-            <p class="error" role="alert">{{ problem }}</p>
-            @if (canRetry()) {
-              <button class="secondary" type="button" (click)="retry()">
-                Retry
+              @for (
+                message of state()?.messages ?? [];
+                track message.id ?? $index
+              ) {
+                <article class="bubble" [class.user]="message.role === 'user'">
+                  <strong>{{
+                    message.role === 'user' ? 'Asha' : 'Assistant'
+                  }}</strong>
+                  <p>{{ message.text }}</p>
+                  @if (message.attachment; as reply) {
+                    <div
+                      class="inline-result"
+                      [attr.id]="
+                        currentApproval(reply) ? 'pending-review' : null
+                      "
+                    >
+                      @if (reply.view?.kind === 'approval') {
+                        <p class="eyebrow review-label">
+                          {{
+                            currentApproval(reply)
+                              ? 'Awaiting your review'
+                              : 'Proposed change'
+                          }}
+                        </p>
+                      }
+                      @if (resultRenderer(); as rendererTemplate) {
+                        <ng-container
+                          [ngTemplateOutlet]="rendererTemplate"
+                          [ngTemplateOutletContext]="{
+                            $implicit: reply,
+                            category: requestCategory,
+                          }"
+                        />
+                      }
+                      @if (currentApproval(reply); as pending) {
+                        <ng-container
+                          [ngTemplateOutlet]="reviewControls"
+                          [ngTemplateOutletContext]="{ $implicit: pending }"
+                        />
+                      }
+                    </div>
+                  }
+                </article>
+              } @empty {
+                <p class="empty">Ask about spending, stock, or orders.</p>
+              }
+              @if (outgoing(); as text) {
+                <article class="bubble user">
+                  <strong>Asha</strong>
+                  <p>{{ text }}</p>
+                </article>
+              }
+            </div>
+            <form class="composer" (submit)="submit($event)">
+              <label class="sr-only" for="prompt"
+                >Message the shop assistant</label
+              >
+              <input
+                id="prompt"
+                [value]="draft()"
+                (input)="draft.set(promptInput.value)"
+                #promptInput
+                placeholder="Message the shop assistant"
+                maxlength="1200"
+                [disabled]="blocked()"
+              />
+              <button type="submit" [disabled]="blocked() || !draft().trim()">
+                Send
               </button>
+            </form>
+            <p class="status" role="status">{{ status() }}</p>
+            @if (error(); as problem) {
+              <p class="error" role="alert">{{ problem }}</p>
+              @if (canRetry()) {
+                <button class="secondary" type="button" (click)="retry()">
+                  Retry
+                </button>
+              }
             }
-          }
-        </section>
-        <aside class="rail" aria-label="Shop overview">
-          <shop-rail
-            [snapshot]="latestChart()"
-            [disabled]="blocked()"
-            [waiting]="approval() !== null"
-            (chosen)="ask($event)"
-          />
-          <div class="rail-card tools">
-            <button
-              class="secondary"
-              type="button"
-              [attr.aria-expanded]="inspector()"
-              (click)="inspector.update((open) => !open)"
-            >
-              {{ inspector() ? 'Hide messages' : 'Inspect messages' }}
-            </button>
-            @if (inspector()) {
-              <section class="inspector" aria-label="Message inspector">
-                <h3>Latest request</h3>
-                <pre tabindex="0">{{ request() | json }}</pre>
-                <h3>Tool calls</h3>
-                <pre tabindex="0">{{ state()?.trace | json }}</pre>
-                <h3>Renderer reply</h3>
-                <pre tabindex="0">{{
-                  state()?.reply?.wire ?? state()?.reply?.text | json
-                }}</pre>
-              </section>
-            }
-          </div>
-        </aside>
+          </section>
+          <aside class="rail" aria-label="Shop overview">
+            <shop-rail
+              [snapshot]="latestChart()"
+              [disabled]="blocked()"
+              [waiting]="approval() !== null"
+              (chosen)="ask($event)"
+            />
+            <div class="rail-card tools">
+              <button
+                class="secondary"
+                type="button"
+                [attr.aria-expanded]="inspector()"
+                (click)="inspector.update((open) => !open)"
+              >
+                {{ inspector() ? 'Hide messages' : 'Inspect messages' }}
+              </button>
+              @if (inspector()) {
+                <section class="inspector" aria-label="Message inspector">
+                  <h3>Latest request</h3>
+                  <pre tabindex="0">{{ request() | json }}</pre>
+                  <h3>Tool calls</h3>
+                  <pre tabindex="0">{{ state()?.trace | json }}</pre>
+                  <h3>Renderer reply</h3>
+                  <pre tabindex="0">{{
+                    state()?.reply?.wire ?? state()?.reply?.text | json
+                  }}</pre>
+                </section>
+              }
+            </div>
+          </aside>
+        </div>
       </div>
       <ng-template #reviewControls let-pending>
         <div class="decision-actions">
@@ -253,6 +271,7 @@ export class ShopChat implements OnInit {
   protected readonly outgoing = signal('');
   protected readonly request = signal<unknown>(null);
   protected readonly canRetry = signal(false);
+  protected readonly history = inject(ThreadHistory);
   private readonly messagesPanel =
     viewChild<ElementRef<HTMLElement>>('messagesPanel');
   private readonly messageCount = computed(
@@ -287,6 +306,7 @@ export class ShopChat implements OnInit {
       localStorage.setItem(this.storageKey, id);
     },
   });
+  protected readonly activeThreadId = this.threadId.asReadonly();
   private generation = 0;
   private previous?: Operation;
   private readonly destroy = inject(DestroyRef);
@@ -319,15 +339,69 @@ export class ShopChat implements OnInit {
   }
 
   ngOnInit() {
-    const saved = localStorage.getItem(this.storageKey);
-    if (saved) {
-      this.threadId.set(saved);
-      void this.restore(saved);
-    }
+    void this.loadThreads();
+    const params = new URL(window.location.href).searchParams;
+    // A shared link takes precedence over the last chat opened in this renderer.
+    const saved = params.has(threadIdParam)
+      ? params.get(threadIdParam)
+      : localStorage.getItem(this.storageKey);
+    void this.changeThread(parseThreadId(saved), true);
   }
 
   get storageKey() {
     return 'shop-thread-' + this.format();
+  }
+
+  protected openThread(id: string) {
+    if (!this.busy()) void this.changeThread(id);
+  }
+
+  protected restoreThreadFromUrl() {
+    if (this.busy()) {
+      // Keep navigation tied to the active operation until it finishes.
+      this.writeThreadUrl(this.threadId(), true);
+      return;
+    }
+    const param = new URL(window.location.href).searchParams.get(threadIdParam);
+    void this.changeThread(parseThreadId(param), true);
+  }
+
+  protected newChat() {
+    // The SDK creates the thread when Asha sends her first message.
+    if (!this.busy()) this.selectThread(null);
+  }
+
+  private async changeThread(id: string | null, replace = false) {
+    if (id === this.threadId()) {
+      this.writeThreadUrl(id, replace);
+      return;
+    }
+    this.selectThread(id, replace);
+    if (id && (await this.restore(id)) === null) {
+      this.selectThread(null, true);
+      void this.loadThreads();
+      this.error.set('That conversation is no longer available.');
+    }
+  }
+
+  private selectThread(id: string | null, replace = false) {
+    this.reset();
+    this.threadId.set(id);
+    if (id) localStorage.setItem(this.storageKey, id);
+    this.writeThreadUrl(id, replace);
+  }
+
+  private writeThreadUrl(id: string | null, replace = false) {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(threadIdParam) === id) return;
+    if (id) url.searchParams.set(threadIdParam, id);
+    else url.searchParams.delete(threadIdParam);
+    if (replace) window.history.replaceState(window.history.state, '', url);
+    else window.history.pushState(window.history.state, '', url);
+  }
+
+  protected loadThreads(append = false) {
+    return this.history.load(this.stream.client.threads, append);
   }
 
   protected submit(event: Event) {
@@ -406,9 +480,10 @@ export class ShopChat implements OnInit {
     if (previous) await this.start(previous);
   }
 
-  protected reset() {
+  private reset() {
     this.generation += 1;
     this.threadId.set(null);
+    this.history.clearActive();
     this.previous = undefined;
     localStorage.removeItem(this.storageKey);
     this.state.set(null);
@@ -425,13 +500,17 @@ export class ShopChat implements OnInit {
 
   private async load(id: string, token: number) {
     const threads = this.stream.client.threads;
-    const [{ status }, checkpoint] = await Promise.all([
+    const [thread, checkpoint] = await Promise.all([
       threads.get(id),
       threads.getState(id),
     ]);
-    const result = readThread(checkpoint, this.format(), id, status);
+    const result = readThread(checkpoint, this.format(), id, thread.status);
     if (token === this.generation) {
       this.state.set(result);
+      const prompt = result.messages.find(({ role }) => role === 'user')?.text;
+      const visiblePrompt =
+        thread.metadata?.['sidebar_hidden'] === true ? undefined : prompt;
+      this.history.setActive(id, thread.updated_at, visiblePrompt);
       if (result.messages.at(-1)?.role === 'user') this.outgoing.set('');
     }
     return result;
@@ -446,6 +525,7 @@ export class ShopChat implements OnInit {
       const loaded = await this.settle(await this.load(id, token), token);
       if (token !== this.generation) return;
       this.request.set(loaded.request ?? null);
+      this.writeThreadUrl(id, true);
       return loaded;
     } catch (error) {
       if (token !== this.generation) return;
@@ -479,23 +559,29 @@ export class ShopChat implements OnInit {
     );
     try {
       if ('request' in operation) {
-        await this.stream.submit({ request: operation.request });
+        // Pin every turn, including a card click, to the selected conversation.
+        await this.stream.submit(
+          { request: operation.request },
+          { threadId: this.threadId() },
+        );
       } else {
         const interruptId = this.state()?.interruptId;
-        if (!interruptId)
+        if (!interruptId || this.stream.threadId() !== this.threadId())
           throw new Error('Retry to reconnect to the pending approval.');
         await this.stream.respond(operation.decision, { interruptId });
       }
       if (token !== this.generation) return;
-      const id = this.stream.threadId();
+      const id = this.threadId();
       if (this.stream.error()) throw this.stream.error();
       if (!id) throw new Error('Could not open a shop chat.');
+      this.writeThreadUrl(id);
       const result = await this.settle(
         await this.load(id, token),
         token,
         operation,
       );
       if (token !== this.generation) return;
+      void this.loadThreads();
       if (result.status === 'error')
         throw new Error(
           'The agent run failed. Check the backend log and retry.',

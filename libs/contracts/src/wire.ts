@@ -11,6 +11,7 @@ const components = {
   approval: 'ApprovalSummary',
 };
 
+// Keep replies renderer-independent in the checkpoint and encode them for the app that opens the thread.
 export function encode(
   reply: Reply | null,
   renderer: Renderer,
@@ -18,6 +19,7 @@ export function encode(
 ) {
   if (!reply?.view) return reply;
   const view = reply.view;
+  // Only the current chart can ask the graph for a category follow-up.
   const details =
     interactive && view.kind === 'breakdown'
       ? view.data.categories.map((entry) => ({

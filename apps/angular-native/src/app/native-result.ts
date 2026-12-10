@@ -35,6 +35,7 @@ export class NativeResult {
   );
 
   constructor() {
+    // The outlet creates the chart during render. Read its output once the instance exists.
     afterRenderEffect({
       read: (onCleanup) => {
         const replyId = this.result().id;

@@ -6,15 +6,7 @@ import {
 } from '@angular/core';
 import { currency, percent, type Breakdown } from '../../contracts/src/shop';
 
-const shortcuts = [
-  ['November expenses', 'Where did the shop’s money go in November?'],
-  ['Low stock', 'Which products need replenishing?'],
-  ['Compare rice suppliers', 'Compare supplier offers for 2 kg rice.'],
-  [
-    'Draft rice order',
-    'Create a purchase order for 24 bags of 2 kg rice from East Market Wholesale.',
-  ],
-] as const;
+import { shopShortcuts } from './shop-shortcuts';
 
 @Component({
   selector: 'shop-rail',
@@ -71,7 +63,7 @@ export class ShopRail {
   readonly waiting = input(false);
   readonly disabled = input(false);
   readonly chosen = output<string>();
-  protected readonly shortcuts = shortcuts;
+  protected readonly shortcuts = shopShortcuts;
   protected readonly money = currency;
   protected readonly share = percent;
 }

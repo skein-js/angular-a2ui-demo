@@ -2,12 +2,30 @@ import { Auth, HTTPException } from '@langchain/langgraph-sdk/auth';
 import { z } from 'zod';
 import { chatRequest, decision } from '../../../libs/contracts/src/shop.js';
 
+// One synthetic shop is shared by the three loopback apps. The origin check is for this local demo.
 const origins = new Set(
   [4200, 4201, 4202].flatMap((port) => [
     `http://localhost:${port}`,
     `http://127.0.0.1:${port}`,
   ]),
 );
+const shopOwner = { identity: 'shop-owner', permissions: [] };
+const createShopThread = z.strictObject({
+  metadata: z.strictObject({ graph_id: z.literal('shop') }),
+});
+// The sidebar can list shop threads with this small projection of each transcript.
+const searchShopThreads = z.strictObject({
+  metadata: z.strictObject({ graph_id: z.literal('shop') }),
+  limit: z.int().min(1).max(50),
+  offset: z.int().nonnegative(),
+  sort_by: z.literal('updated_at'),
+  sort_order: z.literal('desc'),
+  select: z.tuple([z.literal('thread_id'), z.literal('updated_at')]),
+  extract: z.strictObject({
+    title: z.literal('values.messages[0].kwargs.content'),
+    hidden: z.literal('metadata.sidebar_hidden'),
+  }),
+});
 const runOptions = {
   assistant_id: z.literal('shop'),
   multitask_strategy: z.literal('reject'),
@@ -40,6 +58,18 @@ export const auth = new Auth().authenticate(async (request) => {
     throw new HTTPException(401, { message: 'Open a local shop demo app.' });
 
   const path = new URL(request.url).pathname;
+  if (request.method === 'POST' && path === '/threads') {
+    const body = await request.json().catch(() => null);
+    if (!createShopThread.safeParse(body).success)
+      throw new HTTPException(400, { message: 'Invalid shop thread.' });
+    return shopOwner;
+  }
+  if (request.method === 'POST' && path === '/threads/search') {
+    const body = await request.json().catch(() => null);
+    if (!searchShopThreads.safeParse(body).success)
+      throw new HTTPException(400, { message: 'Invalid shop thread search.' });
+    return shopOwner;
+  }
   const threadRoute = /^\/threads\/([^/]+)(.*)$/.exec(path);
   if (!threadRoute || !z.uuid().safeParse(threadRoute[1]).success)
     throw new HTTPException(403, {
@@ -62,5 +92,5 @@ export const auth = new Auth().authenticate(async (request) => {
       message: 'That route is unavailable in the shop demo.',
     });
   }
-  return { identity: 'shop-owner', permissions: [] };
+  return shopOwner;
 });

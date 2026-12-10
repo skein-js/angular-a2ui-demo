@@ -46,12 +46,17 @@ input:focus-visible,
   outline: 3px solid #1e6585;
   outline-offset: 2px;
 }
-main {
-  max-width: 1280px;
-  margin: auto;
-  padding: 26px 30px;
+.shop-workspace {
+  display: grid;
+  grid-template-columns: clamp(168px, 16vw, 240px) minmax(0, 1fr);
+  min-height: 100dvh;
 }
-.top,
+.workspace-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(0.85rem, 1.85vw, 1.9rem);
+}
 .pane-heading {
   display: flex;
   justify-content: space-between;
@@ -88,8 +93,8 @@ h3 {
 }
 .panes {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) clamp(202px, 22vw, 320px);
+  gap: clamp(12px, 1.3vw, 20px);
   align-items: start;
 }
 .conversation,
@@ -117,7 +122,7 @@ h3 {
   gap: 12px;
   align-content: start;
   min-height: 224px;
-  max-height: 380px;
+  max-height: min(65dvh, 630px);
   overflow: auto;
 }
 .bubble {
@@ -305,17 +310,6 @@ pre {
   white-space: nowrap;
   border: 0;
 }
-@media (max-width: 850px) {
-  .panes {
-    grid-template-columns: 1fr;
-  }
-  .messages {
-    min-height: 150px;
-  }
-  main {
-    padding: 16px;
-  }
-}
 @media (max-width: 480px) {
   .donut-layout {
     grid-template-columns: 1fr;
@@ -323,23 +317,15 @@ pre {
   .donut {
     max-width: 160px;
   }
-  .top {
-    align-items: flex-start;
-  }
 }
 
 /* The last result stays in the conversation. The rail gives context and a place to start. */
-.panes {
-  grid-template-columns: minmax(0, 2fr) minmax(245px, 0.88fr);
-}
-.messages {
-  max-height: min(65dvh, 630px);
-}
 .bubble:has(.inline-result) {
-  width: min(100%, 740px);
+  width: 100%;
   max-width: 100%;
 }
 .inline-result {
+  container-type: inline-size;
   margin-top: 0.75rem;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -352,6 +338,8 @@ pre {
 }
 .rail {
   display: grid;
+  align-content: start;
+  min-width: 0;
   gap: 12px;
 }
 .rail-card {
@@ -403,11 +391,52 @@ pre {
 .conversation > .composer {
   padding-top: 1rem;
 }
+@container (max-width: 400px) {
+  .donut-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .donut {
+    width: min(150px, 100%);
+    justify-self: center;
+  }
+}
+@media (min-width: 851px) and (min-height: 540px) {
+  .shop-workspace {
+    height: 100dvh;
+  }
+  .workspace-body {
+    min-height: 0;
+  }
+  .panes {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .conversation {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .messages {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .rail {
+    overflow: auto;
+  }
+}
 @media (max-width: 850px) {
   .panes {
     grid-template-columns: minmax(0, 1fr);
   }
   .messages {
-    max-height: none;
+    min-height: 150px;
+  }
+}
+@media (max-width: 640px) {
+  .shop-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
   }
 }

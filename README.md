@@ -4,7 +4,7 @@ Help Asha investigate expenses, compare suppliers, and approve shop changes. Thr
 
 ## Run it locally
 
-You need Node 24.15 or 26, pnpm 12.26, Docker Compose, and access to a Google Cloud project with Vertex AI enabled.
+Use Node 24.15.0 (see [.nvmrc](.nvmrc)), pnpm 12.26.0, Docker Compose, and the Google Cloud CLI. You need a Google Cloud project with Vertex AI enabled and permission to use Gemini. Build and repository checks can run without Google credentials.
 
 ```sh
 git clone https://github.com/skein-js/angular-a2ui-demo.git
@@ -21,27 +21,50 @@ Set `GOOGLE_CLOUD_PROJECT` in `.env` to your project ID. If Google asks for an A
 pnpm dev
 ```
 
-Open [Native Angular](http://127.0.0.1:4200), [json-render](http://127.0.0.1:4201), or [A2UI](http://127.0.0.1:4202). Click **November expenses** to start.
+| App            | Local URL                     | What to look at                                                                              |
+| -------------- | ----------------------------- | -------------------------------------------------------------------------------------------- |
+| Native Angular | [4200](http://127.0.0.1:4200) | A catalog maps a validated reply to a component. Angular mounts it with `NgComponentOutlet`. |
+| JSON Render    | [4201](http://127.0.0.1:4201) | A spec lays out the result and binds the **Show Stock** button to an action.                 |
+| A2UI           | [4202](http://127.0.0.1:4202) | A batch of messages describes a result surface, its component and its data.                  |
 
-For one app, run `pnpm dev:agent` in one terminal and `pnpm dev:native`, `pnpm dev:json-render`, or `pnpm dev:a2ui` in another. Stop the processes with Ctrl+C. `docker compose down` stops both containers and preserves their data.
+If you only need one renderer, run `pnpm dev:agent` in its own terminal, then `pnpm dev:native`, `pnpm dev:json-render`, or `pnpm dev:a2ui` in another. Skein listens at `http://127.0.0.1:2024`. Press Ctrl+C in each terminal and run `docker compose stop` to stop the local services with your chats and shop data saved.
 
 ## Try it
 
-1. Ask “Where did the shop’s money go in November?” The total is KSh 120,000. Stock is KSh 66,000, or 55%.
-2. Open **Stock** to see the three transactions. Ask what needs replenishing, then compare offers for 2 kg rice.
-3. Click **Draft rice order**. The approval lists 24 bags from East Market Wholesale at KSh 280 each.
-4. With `pnpm dev:agent` running in its own terminal, restart it while approval is pending. Leave PostgreSQL and Redis up, then reload the same tab. Approve and look for the KSh 6,720 purchase-order receipt.
-5. Open **Inspect messages** to see the request, tool calls, and renderer payload.
+1. Open an app, choose **New chat**, and click **November expenses**. The first message creates a Skein thread. The chart shows KSh 120,000 total and KSh 66,000 for Stock (55%).
+2. Choose **Stock** on the chart, or **Show Stock** in the JSON Render app. The same chat shows three ledger entries. Open **Inspect messages** to find the request, tool results, and renderer payload.
+3. Use **Low stock**, **Compare rice suppliers**, and **Draft rice order** to reach the 24-bag draft from East Market Wholesale at KSh 280 each. Review the KSh 6,720 proposal before choosing what to do.
+4. To try the revision, choose **Request changes** and enter “Increase to 25 bags, keeping the same supplier.” Approve the new KSh 7,000 proposal to see its receipt.
+5. To try restart and recovery, draft the original 24 bags in a fresh chat. Restart only `pnpm dev:agent` while the proposal is pending, leaving PostgreSQL and Redis up. Reload the same tab, approve the recovered proposal, and check the KSh 6,720 receipt.
 
-The [presenter walkthrough](docs/presenter.md) covers all three sessions. The [tool reference](docs/tools.md) includes prompts for approving stock receipts, price changes, and customer orders.
+All three apps list the same saved shop conversations. Pick an existing thread to see it in that app’s renderer. The `?thread=` URL can reopen the same conversation. **New chat** clears the current view, and the sidebar history stays available.
+
+## Read the code
+
+| Start here                                                                                                                                                                               | Follow this example                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [Agent graph](apps/expense-agent/src/graph.ts) and [tools](apps/expense-agent/src/tools.ts)                                                                                              | A question runs the model and tools. A proposed write pauses at an interrupt.        |
+| [Reply and action schemas](libs/contracts/src/shop.ts) and [renderer payloads](libs/contracts/src/wire.ts)                                                                               | One saved reply becomes a native component, a JSON Render spec, or A2UI messages.    |
+| [Native catalog](apps/angular-native/src/app/native-ui.ts), [JSON Render catalog](apps/angular-json-render/src/app/catalog.ts), and [A2UI catalog](apps/angular-a2ui/src/app/catalog.ts) | Each renderer uses the shared chart, table and approval components.                  |
+| [Shared chat](libs/chat-ui/src/chat.ts) and [thread history](libs/chat-ui/src/thread-history.ts)                                                                                         | See where Angular starts a turn, resumes an approval, or opens a saved conversation. |
+
+The [presenter walkthrough](docs/presenter.md) maps the examples to each session. The [tool reference](docs/tools.md) has more prompts for reports, prices, inventory, and customer orders.
 
 ## Verify the workspace
 
 ```sh
 pnpm check
-pnpm test:integration
 ```
 
-Integration tests use the local synthetic database and exercise writes. For a clean rehearsal after tests, stop the demo and run `docker compose down -v` to delete **this demo’s** volumes, then `docker compose up -d --wait` to seed them again.
+Integration tests write to the local synthetic database. To preserve workshop chats and orders, stop the regular Compose services and start a separate Compose project for the check.
+
+```sh
+docker compose stop
+docker compose -p asha-demo-check up -d --wait
+pnpm test:integration
+docker compose -p asha-demo-check down -v
+```
+
+Both projects use the same local ports. The last command removes only the disposable project's volumes.
 
 The [engineering handbook](docs/engineering/README.md) describes the runtime, database roles, and verification boundaries.
