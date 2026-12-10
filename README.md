@@ -12,22 +12,21 @@ cd angular-a2ui-demo
 pnpm install --frozen-lockfile
 cp .env.example .env
 gcloud auth application-default login
-docker compose up -d --wait
 ```
 
 Set `GOOGLE_CLOUD_PROJECT` in `.env` to your project ID. If Google asks for an ADC quota project, run `gcloud auth application-default set-quota-project YOUR_PROJECT_ID`. The backend uses Gemini on Vertex AI. The model and location can be overridden in `.env`.
 
-```sh
-pnpm dev
-```
+Choose one command. Each waits for PostgreSQL and Redis, then starts Skein and the selected Angular app.
 
-| App            | Local URL                     | What to look at                                                                              |
-| -------------- | ----------------------------- | -------------------------------------------------------------------------------------------- |
-| Native Angular | [4200](http://127.0.0.1:4200) | A catalog maps a validated reply to a component. Angular mounts it with `NgComponentOutlet`. |
-| JSON Render    | [4201](http://127.0.0.1:4201) | A spec lays out the result and binds the **Show Stock** button to an action.                 |
-| A2UI           | [4202](http://127.0.0.1:4202) | A batch of messages describes a result surface, its component and its data.                  |
+| App            | Command                     | Local URL                     |
+| -------------- | --------------------------- | ----------------------------- |
+| Native Angular | `npm run start:native`      | [4200](http://127.0.0.1:4200) |
+| JSON Render    | `npm run start:json-render` | [4201](http://127.0.0.1:4201) |
+| A2UI           | `npm run start:a2ui`        | [4202](http://127.0.0.1:4202) |
 
-If you only need one renderer, run `pnpm dev:agent` in its own terminal, then `pnpm dev:native`, `pnpm dev:json-render`, or `pnpm dev:a2ui` in another. Skein listens at `http://127.0.0.1:2024`. Press Ctrl+C in each terminal and run `docker compose stop` to stop the local services with your chats and shop data saved.
+Use `npm run dev` to start the containers, Skein, and all three apps. Skein listens at `http://127.0.0.1:2024`. Press Ctrl+C to stop the processes, then run `docker compose stop` to stop PostgreSQL and Redis while keeping your data.
+
+To rehearse a backend restart, run `npm run dev:services`, then start `pnpm dev:agent` in one terminal and `pnpm dev:native`, `pnpm dev:json-render`, or `pnpm dev:a2ui` in another. You can then restart just Skein.
 
 ## Try it
 

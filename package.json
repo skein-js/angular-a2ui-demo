@@ -3,11 +3,15 @@
   "version": "0.0.0",
   "license": "Apache-2.0",
   "scripts": {
-    "dev": "nx run-many -t dev serve -p expense-agent angular-native angular-json-render angular-a2ui --parallel=4",
+    "dev": "npm run dev:services && nx run-many -t dev serve -p expense-agent angular-native angular-json-render angular-a2ui --parallel=4",
+    "dev:services": "docker compose up -d --wait postgres redis",
     "dev:agent": "nx dev expense-agent",
     "dev:native": "nx serve angular-native",
     "dev:json-render": "nx serve angular-json-render",
     "dev:a2ui": "nx serve angular-a2ui",
+    "start:native": "npm run dev:services && nx run-many -t dev serve -p expense-agent angular-native --parallel=2",
+    "start:json-render": "npm run dev:services && nx run-many -t dev serve -p expense-agent angular-json-render --parallel=2",
+    "start:a2ui": "npm run dev:services && nx run-many -t dev serve -p expense-agent angular-a2ui --parallel=2",
     "check": "nx run-many -t lint typecheck test build --output-style=static",
     "test:integration": "nx run expense-agent:test-integration"
   },
