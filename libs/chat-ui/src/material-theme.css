@@ -1,0 +1,61 @@
+/* Imported only by the two composable renderers. Keep Material and charts in the shop's visual vocabulary. */
+:root {
+  --mat-sys-primary: #7033a3;
+  --mat-sys-on-primary: #ffffff;
+  --mat-sys-primary-container: #f1e7fb;
+  --mat-sys-on-primary-container: #241b31;
+  --mat-sys-surface: #ffffff;
+  --mat-sys-on-surface: #241b31;
+  --mat-sys-outline: #bfaacf;
+  --mat-sys-error: #a12d43;
+  --mat-sys-body-large-font: Inter, system-ui, sans-serif;
+  --mat-sys-body-medium-font: Inter, system-ui, sans-serif;
+  --mat-sys-title-large-font: Inter, system-ui, sans-serif;
+  --mat-sys-title-medium-font: Inter, system-ui, sans-serif;
+  --mat-sys-title-small-font: Inter, system-ui, sans-serif;
+  --mat-card-title-text-font: Inter, system-ui, sans-serif;
+  --mat-sys-label-large-font: Inter, system-ui, sans-serif;
+  --color-chart-1: #7033a3;
+  --color-chart-2: #267b78;
+  --color-chart-3: #bb7029;
+  --color-chart-4: #bd4770;
+  --color-chart-5: #386db0;
+  --color-chart-6: #647b33;
+}
+.shop-generated-ui {
+  container-type: inline-size;
+}
+.shop-primitive-grid {
+  grid-template-columns: 1fr;
+}
+@container (min-width: 36rem) {
+  .shop-primitive-grid {
+    grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr));
+  }
+}
+.shop-generated-ui mat-card-content {
+  padding-top: 1rem;
+}
+.shop-generated-ui mat-tab-body {
+  padding-top: 1rem;
+}
+.shop-generated-ui td,
+.shop-generated-ui th {
+  padding: 0.45rem;
+  border-bottom: 1px solid var(--color-line);
+}
+.shop-status {
+  display: inline-block;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.5rem;
+  background: var(--color-wash);
+}
+.shop-status[data-tone='error'] {
+  color: var(--color-error);
+}
+.shop-status[data-tone='warning'] {
+  background: var(--color-approval);
+}
+.shop-status[data-tone='success'] {
+  color: #24615d;
+}

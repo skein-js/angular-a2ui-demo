@@ -24,6 +24,10 @@ export const State = Annotation.Root({
   // An uncertain save must reuse this approval ID so the receipt can prevent a duplicate write.
   retryApproval: Annotation<boolean>(),
   rounds: Annotation<number>(),
+  uiRepairs: Annotation<number>({
+    reducer: (_old, next) => next,
+    default: () => 0,
+  }),
   finished: Annotation<boolean>(),
 });
 export type ShopState = typeof State.State;

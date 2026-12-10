@@ -45,6 +45,8 @@ The payload names an allowed component and its inputs. For a chart, that is `Exp
 
 The subscription is released when its outlet changes. `NativeUi.events$` skips the cached `BehaviorSubject` value for each new listener so reconnecting a listener cannot replay an old click.
 
+The table engine and chart canvas load on demand to keep the initial chat bundle small.
+
 This example teaches dynamic component creation with an explicit allowlist and typed component inputs/outputs. The model never supplies an Angular class or executable template.
 
 ## Follow a read and an approval

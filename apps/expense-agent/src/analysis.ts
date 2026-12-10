@@ -35,6 +35,8 @@ function calculateBreakdown(
 }
 
 export const statements = {
+  sales_trend:
+    "SELECT to_char(date_trunc($2, sold_on), 'YYYY-MM-DD') AS period, sum(quantity)::int AS units, sum(revenue)::int AS revenue, sum(gross_profit)::int AS gross_profit FROM reporting.sales WHERE sold_on >= $1::date AND sold_on < $1::date + interval '1 month' GROUP BY date_trunc($2, sold_on) ORDER BY date_trunc($2, sold_on)",
   compare_sales:
     "SELECT to_char(sold_on, 'YYYY-MM') AS month, sum(revenue)::int AS revenue, sum(gross_profit)::int AS gross_profit FROM reporting.sales GROUP BY month ORDER BY month",
   top_products:

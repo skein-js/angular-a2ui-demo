@@ -7,7 +7,8 @@ import type {
 } from '../../../../../libs/contracts/src/shop';
 import {
   readThread,
-  shopFetch,
+  assertThreadGraph,
+  createShopFetch,
   skeinUrl,
   type ChatOperation,
 } from '../../../../../libs/chat-ui/src/shop-stream';
@@ -22,9 +23,9 @@ export class ChatConnection {
   readonly progress = signal('');
   private readonly location = inject(ThreadLocation);
   private readonly stream = injectStream<{ request: ChatRequest }>({
-    assistantId: 'shop',
+    assistantId: 'shop-json-render',
     apiUrl: skeinUrl,
-    fetch: shopFetch,
+    fetch: createShopFetch('shop-json-render'),
     threadId: this.threadId,
     optimistic: false,
     onThreadId: (id) => {
@@ -48,6 +49,7 @@ export class ChatConnection {
       this.threads.get(id),
       this.threads.getState(id),
     ]);
+    assertThreadGraph(thread.metadata?.['graph_id'], 'shop-json-render', id);
     return { thread, state: readThread(checkpoint, format, id, thread.status) };
   }
 

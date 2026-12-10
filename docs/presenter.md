@@ -15,17 +15,18 @@ Use the same November expense question and 24-bag rice draft in all three sessio
 
 ## Session 3 · json-render
 
-1. Recap the KSh 6,720 draft from Session 2. In a fresh JSON Render chat, load November expenses. Match the `ExpenseChart` data schema in the [catalog](../apps/angular-json-render/src/app/catalog.ts) to the Angular registry entry.
-2. Find `root` and `elements` in the inspector. Trace the button’s `press` binding from the [spec](../libs/contracts/src/wire.ts) to the [Angular handler](../apps/angular-json-render/src/app/json-result.ts), then click **Show Stock**.
-3. Draft the rice order. Choose **Request changes** and enter “Increase to 25 bags, keeping the same supplier.” The new proposal totals KSh 7,000. Approve it and read the receipt.
+1. Open a fresh JSON Render chat and ask for November daily sales as a revenue/gross-profit line chart and table. Show `shop-json-render`, `get_ui_catalog`, `render_ui`, dataset references and the flat `root`/`elements` tree in the inspector.
+2. Match `Chart`, `Card` and `Table` in the catalog to their app-local adapters. Explain `$state` data bindings.
+3. Ask for a rice purchase form from East Market Wholesale with quantity initially 24. Edit it to 25 and submit. Follow Signal Forms validation and `$bindState` to the saved action, then the KSh 7,000 approval.
+4. Request changes or approve. Show that the write uses the same backend approval/receipt path as Native Angular.
 
 ## Session 4 · A2UI
 
-1. Recap the approved 25-bag revision. In a fresh A2UI chat, load the chart so you can replay the original 24-bag draft later. Inspect `createSurface`, `updateComponents`, and `updateDataModel`. Match the surface ID to the Angular component that mounts it.
-2. Choose **Stock**. Follow the action context from the [Angular surface component](../apps/angular-a2ui/src/app/shop-result.ts) to the next inline result and its A2UI surface.
-3. Draft the rice order and wait for the approval. Stop and restart only `pnpm dev:agent`, leaving PostgreSQL and Redis up. Reload the same browser tab.
-4. Approve and show the receipt. If time permits, ask the assistant to receive the purchase order by ID, approve, and check the rice availability.
+1. Open a fresh A2UI chat and ask for November actual expenses against budgets as a grouped bar chart, a table and a month filter. Show `shop-a2ui` and catalog discovery.
+2. Inspect `createSurface`, `updateComponents` and `updateDataModel`. Match the catalog URI and stable surface ID to `A2uiResult`. Follow child references, `@path` bindings and `shop_action` event context.
+3. Change the month to October and submit. Confirm a new read and disable the historical form. Reload to demonstrate surface reconstruction.
+4. Ask for the editable rice purchase form. Submit 24 bags, restart only `pnpm dev:agent`, then reload the pending proposal and approve it. Check the KSh 6,720 receipt.
 
 ## If a request fails on stage
 
-Keep the tab open and use **Retry** after checking the backend terminal. For an authentication error, check the local Cloud project and ADC. After a backend restart, reload the same tab to recover the saved thread. **New chat** clears the view until you send a message. The sidebar lists saved threads from all three renderers. They share the seeded shop records.
+Keep the tab open and use **Retry** after checking the backend terminal. For an authentication error, check the local Cloud project and ADC. After a backend restart, reload the same tab to recover the saved thread. **New chat** clears the view until you send a message. Each sidebar lists threads from its own graph. They share the seeded shop records.

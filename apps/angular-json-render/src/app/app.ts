@@ -8,8 +8,21 @@ import { JsonResult } from './json-result';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <shop-chat format="json-render" label="json-render">
-      <ng-template #resultRenderer let-reply let-category="category">
-        <shop-json-result [result]="reply" (selected)="category($event)" />
+      <ng-template
+        #resultRenderer
+        let-reply
+        let-category="category"
+        let-busy="busy"
+      >
+        @defer (on immediate) {
+          <shop-json-result
+            [result]="reply"
+            [busy]="busy"
+            (selected)="category($event)"
+          />
+        } @placeholder {
+          <p role="status" class="p-4">Loading result…</p>
+        }
       </ng-template>
     </shop-chat>
   `,

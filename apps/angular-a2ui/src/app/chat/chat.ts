@@ -1,3 +1,4 @@
+import { uiActionRequest } from '../../../../../libs/contracts/src/composition';
 import { JsonPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -110,6 +111,11 @@ import { ChatSession } from './chat-session';
             </p>
             @if (chat.error(); as problem) {
               <p class="px-4 pb-4 text-error" role="alert">{{ problem }}</p>
+              @if (chat.rendererLink(); as url) {
+                <a [href]="url" class="mx-4 mb-4 text-accent underline"
+                  >Open original example</a
+                >
+              }
               @if (chat.canRetry()) {
                 <button
                   class="border-line bg-white text-accent mx-4 mb-4"
@@ -214,6 +220,25 @@ export class ShopChat implements OnInit {
   }
 
   readonly requestCategory = (value: unknown): void => {
+    const action = uiActionRequest.safeParse(value);
+    if (action.success) {
+      if (this.chat.blocked()) return;
+      const label =
+        this.chat
+          .state()
+          ?.reply?.ui?.actions.find(
+            (entry) => entry.id === action.data.actionId,
+          )?.label ?? 'Submit form';
+      void this.chat.runOperation({
+        request: {
+          renderer: this.format(),
+          requestId: crypto.randomUUID(),
+          turn: { kind: 'ui-action', detail: action.data },
+        },
+        outgoing: label,
+      });
+      return;
+    }
     const parsed = categoryAction.safeParse(value);
     if (!parsed.success || this.chat.blocked()) return;
     void this.chat.runOperation({

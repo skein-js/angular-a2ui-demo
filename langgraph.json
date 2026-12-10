@@ -1,5 +1,9 @@
 {
-  "graphs": { "shop": "./apps/expense-agent/src/graph.ts:graph" },
+  "graphs": {
+    "shop": "./apps/expense-agent/src/graph.ts:graph",
+    "shop-json-render": "./apps/expense-agent/src/json-render-graph.ts:graph",
+    "shop-a2ui": "./apps/expense-agent/src/a2ui-graph.ts:graph"
+  },
   "env": ".env",
   "auth": {
     "path": "./apps/expense-agent/src/auth.ts:auth",

@@ -86,7 +86,8 @@ function readMessage(
       id: messageId,
       text,
       role: type === 'human' ? 'user' : 'assistant',
-      attachment: saved?.view ? encode(saved, format, active) : null,
+      attachment:
+        saved?.view || saved?.ui ? encode(saved, format, active) : null,
     },
   ];
 }

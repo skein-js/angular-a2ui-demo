@@ -7,6 +7,7 @@ import type {
 } from '../../../../../libs/contracts/src/shop';
 import {
   readThread,
+  assertThreadGraph,
   shopFetch,
   skeinUrl,
   type ChatOperation,
@@ -48,6 +49,7 @@ export class ChatConnection {
       this.threads.get(id),
       this.threads.getState(id),
     ]);
+    assertThreadGraph(thread.metadata?.['graph_id'], 'shop', id);
     return { thread, state: readThread(checkpoint, format, id, thread.status) };
   }
 

@@ -1,2 +1,4 @@
+@import '@angular/material/prebuilt-themes/magenta-violet.css';
 @import 'tailwindcss' source('./app');
 @import '../../../libs/chat-ui/src/theme.css';
+@import '../../../libs/chat-ui/src/material-theme.css';

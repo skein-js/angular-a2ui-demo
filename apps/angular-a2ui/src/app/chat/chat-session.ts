@@ -8,6 +8,7 @@ import {
 import type { Renderer } from '../../../../../libs/contracts/src/shop';
 import {
   canRetryOperation,
+  ThreadRendererMismatch,
   waitForThread,
   type ChatOperation,
   type ShopThread,
@@ -35,6 +36,7 @@ export class ChatSession {
     this.busy() ? this.connection.progress() : '',
   );
   readonly error = signal('');
+  readonly rendererLink = signal<string | null>(null);
   readonly busy = signal(false);
   readonly outgoing = signal('');
   readonly request = signal<unknown>(null);
@@ -56,7 +58,10 @@ export class ChatSession {
       ? { id: reply.id, ...reply.view.data }
       : null;
   });
-  readonly blocked = computed(() => this.busy() || this.approval() !== null);
+  readonly blocked = computed(
+    () =>
+      this.busy() || this.approval() !== null || this.rendererLink() !== null,
+  );
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.generation += 1;
@@ -157,6 +162,7 @@ export class ChatSession {
     this.location.remember(null);
     this.state.set(null);
     this.error.set('');
+    this.rendererLink.set(null);
     this.connection.progress.set('');
     this.canRetry.set(false);
     this.busy.set(false);
@@ -186,6 +192,7 @@ export class ChatSession {
     this.connection.progress.set('');
     this.busy.set(true);
     this.error.set('');
+    this.rendererLink.set(null);
     this.canRetry.set(false);
     try {
       const loaded = await this.settle(id, token);
@@ -202,7 +209,10 @@ export class ChatSession {
         return null;
       }
       this.error.set(errorText(error));
-      this.canRetry.set(true);
+      this.rendererLink.set(
+        error instanceof ThreadRendererMismatch ? error.url : null,
+      );
+      this.canRetry.set(!(error instanceof ThreadRendererMismatch));
       return undefined;
     } finally {
       if (token === this.generation) {
@@ -218,6 +228,7 @@ export class ChatSession {
     this.previous = operation;
     this.busy.set(true);
     this.error.set('');
+    this.rendererLink.set(null);
     this.canRetry.set(false);
     this.outgoing.set('request' in operation ? operation.outgoing : '');
     this.connection.progress.set('Queueing the request…');

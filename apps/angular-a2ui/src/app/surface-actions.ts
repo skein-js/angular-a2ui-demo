@@ -1,9 +1,8 @@
 import { Injectable } from '@angular/core';
 import { Subject } from 'rxjs';
-import type { z } from 'zod';
-import type { categoryAction } from '../../../../libs/contracts/src/shop';
+import type { UiActionRequest } from '../../../../libs/contracts/src/composition';
 
 @Injectable({ providedIn: 'root' })
 export class SurfaceActions {
-  readonly category = new Subject<z.infer<typeof categoryAction>>();
+  readonly actions = new Subject<UiActionRequest>();
 }

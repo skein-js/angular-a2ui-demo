@@ -1,6 +1,6 @@
 # A2UI: a guided example
 
-This app shows the same Asha shop conversation as the other two examples, using A2UI to render the result cards. Start with [the shared request walkthrough](../../docs/engineering/learning-path.md) if LangGraph, Zod or the transport is new to you.
+This app shows the same Asha shop conversation as the other two examples, using A2UI to compose Angular Material primitives from a discoverable catalog. Start with [the shared request walkthrough](../../docs/engineering/learning-path.md) if LangGraph, Zod or the transport is new to you.
 
 ## Run this example
 
@@ -29,27 +29,27 @@ pnpm exec nx serve angular-a2ui
 | [chat/thread-location.ts](src/app/chat/thread-location.ts) | Validates URL thread IDs and remembers the last chat in this browser |
 | [catalog.ts](src/app/catalog.ts)                           | Defines the local renderer catalog                                   |
 | [a2ui-result.ts](src/app/a2ui-result.ts)                   | Turns a saved renderer payload into visible cards                    |
-| [cards](src/app/cards)                                     | Ordinary Angular components for charts, tables and approvals         |
+| [primitives](src/app/primitives)                           | Material adapters, chart rendering and Signal Forms                  |
 
 `ShopChat` provides its services locally. A new shell gets a new session; these services do not become application-wide singletons. Inputs pass data into the cards; outputs carry user choices back to the shell. The cards never query or write the database.
 
 ## How A2UI works
 
-The payload is an ordered set of messages for a surface. A surface is a UI instance with its own component tree and data model.
+The [catalog](src/app/catalog.ts) maps the shared Zod vocabulary to small app-local Angular adapters in [primitives](src/app/primitives). The model discovers schemas with `get_ui_catalog`; the system prompt does not contain a catalog dump. `render_ui` validates the composition before it is saved.
 
-1. [A2uiResult](src/app/a2ui-result.ts) derives a stable surface ID from the reply ID and processes the payload messages.
-2. `createSurface` selects the catalog; `updateComponents` places a `ShopResult` at the root; `updateDataModel` writes the reply data to `/result`. All three messages use the same surface ID.
-3. [ShopResult](src/app/shop-result.ts) subscribes to that data path and validates the payload with Zod. Its template chooses an ordinary local card based on `view.kind`.
-4. The surface component owns the selected category. A chart click dispatches `open_category` with the reply ID, month and category.
-5. [SurfaceActions](src/app/surface-actions.ts) carries the validated action to the matching result component, which forwards it to the chat shell.
+1. `A2uiResult` owns a renderer and a stable per-reply surface, using the registered custom catalog URI.
+2. `createSurface` selects that catalog, `updateComponents` supplies a flat component tree, and `updateDataModel` supplies trusted datasets and initial form values.
+3. Catalog definitions use A2UI’s official `ChildListSchema`, `DynamicValueSchema` and `ActionSchema`. They tell the node resolver which values are children, data bindings and events. `a2ui-definition.ts` bridges our Zod 4 schemas into A2UI’s Zod 3 runtime using its own catalog loader.
+4. Fields use `@path` bindings and `onUpdate`. Form submission dispatches `shop_action`; the result validates its context and forwards it to chat.
+5. Repeated status updates preserve local edits. Unmount deletes the surface; reopening the thread reconstructs it from saved messages.
 
-Repeated updates for the same reply skip `createSurface`; destroying the result deletes its surface. The data-path subscription also has cleanup, so replacing a surface does not leave an old subscription active.
+The installed Angular SDK still uses `a2ui-v09-*` selectors for its components, even when processing protocol 1.0. Do not replace those selectors with guessed v1 names. This custom catalog intentionally supplies the shop’s Material controls; it does not claim to implement the optional basic catalog. See the official [catalog guidance](https://a2ui.org/concepts/catalogs/).
 
-This example teaches the separation between component structure and data updates. The catalog adapter uses `zod3` because that integration expects it; the application payload and shared contracts use Zod 4. Do not replace one with the other without checking that boundary.
+`GeneratedForm` uses Angular Signal Forms for values, validation, touched/disabled state and submission. Each field is a Material-backed `FormValueControl`. Chart.js renders six chart types and exposes the same values in an accessible data table. The result adapter is deferred so the complete catalog is loaded only when needed.
 
 ## Follow a read and an approval
 
-For **November expenses**, follow `ShopChat.ask` → `ChatSession.runOperation` → `ChatConnection.send` → the shared [graph](../expense-agent/src/graph.ts). The tool supplies database facts, the graph saves a renderer-independent reply, and [encode](../../libs/contracts/src/wire.ts) prepares the payload for this app.
+For **November expenses**, follow `ShopChat.ask` → `ChatSession.runOperation` → `ChatConnection.send` → the [shop-a2ui graph](../expense-agent/src/a2ui-graph.ts). The tool supplies database facts, the graph saves a validated composition with its tool datasets, and [encode](../../libs/contracts/src/wire.ts) prepares the payload for this app.
 
 For **Draft rice order**, the graph prepares a proposal and pauses at an approval interrupt. The [approval controls](src/app/chat/approval-review.ts) send only the decision, approval ID and optional revision note. The reviewed write stays on the server. **Retry save** reuses the same approval so the database can return its saved receipt instead of applying the change twice.
 
@@ -57,7 +57,7 @@ The [shared walkthrough](../../docs/engineering/learning-path.md) explains the n
 
 ## Styling and small components
 
-Use Tailwind utilities in the inline template and `host` metadata. [styles.css](src/styles.css) imports Tailwind v4 and the [shared theme](../../libs/chat-ui/src/theme.css). Colors such as `text-accent`, `bg-wash` and `border-line` come from that theme; base buttons and focus outlines are defined there once.
+Use Tailwind utilities in the inline template and `host` metadata. [styles.css](src/styles.css) imports Tailwind v4 and the [shared theme](../../libs/chat-ui/src/theme.css). Material controls use [shared overrides](../../libs/chat-ui/src/material-theme.css). Colors such as `text-accent`, `bg-wash` and `border-line` come from that theme; base buttons and focus outlines are defined there once.
 
 `workspace:` applies only to tall desktop windows. `max-[640px]:` adapts the sidebar for small screens. Chart container variants respond to the result card's width. Keep class names literal so Tailwind can detect them. Use inline CSS only when it makes an otherwise awkward styling rule clearer.
 
@@ -71,6 +71,6 @@ pnpm exec nx build angular-a2ui
 pnpm check
 ```
 
-Also try opening a saved thread, selecting Stock, requesting a proposal revision, and using the narrow-screen Threads toggle. Use the [presenter walkthrough](../../docs/presenter.md) for the live approval/restart demonstration and the [root verification instructions](../../README.md#verify-the-workspace) for disposable database checks.
+Also try opening a saved thread, submitting a month filter, editing a purchase quantity, requesting a proposal revision, and using the narrow-screen Threads toggle. Use the [presenter walkthrough](../../docs/presenter.md) for the live approval/restart demonstration and the [root verification instructions](../../README.md#verify-the-workspace) for disposable database checks.
 
 Compare [Native Angular](../angular-native/README.md), [JSON Render](../angular-json-render/README.md) and [A2UI](../angular-a2ui/README.md). The app-local chat flow is intentionally aligned; focus on the different catalog, result adapter and action path.

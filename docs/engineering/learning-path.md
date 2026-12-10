@@ -1,6 +1,6 @@
 # Follow one request through the code
 
-This demo teaches three ways to render the same agent response in Angular. Start with the native example, then compare JSON Render and A2UI. The database, assistant and reply data are shared, so the renderer is the variable you are studying.
+This demo teaches three ways to build an agent response in Angular. Start with the native example, then compare JSON Render and A2UI. The graphs share the database, tools and approval workflow. The native graph selects fixed cards; the other two graphs compose primitives.
 
 ## The pieces and their jobs
 
@@ -17,7 +17,7 @@ This demo teaches three ways to render the same agent response in Angular. Start
 
 The three apps keep their own components and Angular services so each example can be read on its own. Repeated transport rules belong in `libs/chat-ui`; business rules and writes belong in `apps/expense-agent`. DRY here means one owner for a rule, while keeping the teaching examples easy to compare.
 
-## Lesson 1: “November expenses”
+## Lesson 1: the native “November expenses” response
 
 1. `ShopChat.ask` trims the prompt and constructs a `ChatRequest`. The `renderer` selects a presentation format; `requestId` identifies this turn.
 2. `ChatSession.runOperation` marks the UI busy. `ChatConnection.send` calls the Angular SDK's `stream.submit` with the selected thread ID.
@@ -31,6 +31,22 @@ The three apps keep their own components and Angular services so each example ca
 Open **Inspect messages** while teaching. Compare the request, tool result and renderer payload: they are different representations serving different jobs.
 
 A chart category click takes the same route as a typed message. Its payload includes the reply ID, month and category. `startTurn` checks that it refers to the current chart, preventing an old card from silently triggering an unrelated follow-up.
+
+## Lesson 1b: compose a chart and form
+
+Follow [json-render-graph.ts](../../apps/expense-agent/src/json-render-graph.ts) or [a2ui-graph.ts](../../apps/expense-agent/src/a2ui-graph.ts). Both make the same node sequence explicit and reuse `composition/` for orchestration.
+
+1. The model calls shop read tools, such as `sales_trend`, and receives stable dataset IDs with their exact rows.
+2. It calls `get_ui_catalog` with an empty list for the vocabulary, then selected component names for property schemas. Descriptions come from `.describe()` on the canonical Zod definitions. A2UI discovery includes the node identity and child references.
+3. It calls `render_ui` with a JSON document. The string argument accommodates Gemini’s function-calling transport for arbitrary element keys; the backend parses it as JSON and validates it with Zod.
+4. `validateComposition` checks tree ownership, primitive props, numeric chart series, dataset references, and saved actions. One repair is allowed before a clear text fallback.
+5. `compositionWire` supplies native bindings: `$state`/`$bindState` for JSON Render, or `createSurface`, `updateComponents` and `updateDataModel` with `@path` for A2UI. The model does not duplicate financial rows in its layout.
+6. A generated Form creates an Angular Signal Form from saved field definitions. Material controls update both the form and the renderer’s data state. Submission sends only reply ID, action ID and editable values.
+7. `startCompositionTurn` resolves that action from the saved reply, rejects stale actions and revalidates submitted fields. A query executes its named read tool; a proposal calls `prepareChange` and enters the existing approval interrupt. The model never rewrites submitted proposal values.
+
+Surface state is scoped to its reply and cleaned up on unmount. Polling and disabled-state changes do not reinitialize typed fields. Reload restores saved initial values; unsent edits are local. Old forms remain visible with disabled controls.
+
+See the official [JSON Render catalog](https://json-render.dev/docs/catalog), [data binding](https://json-render.dev/docs/data-binding), and [A2UI catalog and binding guidance](https://a2ui.org/concepts/catalogs/). This demo uses a custom Material catalog, not the optional A2UI basic catalog. The supported catalog is fixed by the graph/app pairing; dynamic catalog negotiation is outside this local example.
 
 ## Lesson 2: draft, review, approve
 
@@ -61,7 +77,7 @@ Read [graph.ts](../../apps/expense-agent/src/graph.ts) first, then [workflow/sta
 
 `MessagesAnnotation` supplies LangGraph's message reducer, so node messages extend the conversation. The trace reducer replaces the current trace, because the inspector shows the latest turn. Other state fields are overwritten when a node supplies them. Nodes return updates instead of mutating the input state.
 
-The graph keeps domain data in state, not renderer-specific layouts. Its existing state fields and node names are preserved so saved conversations can resume. The model loop is bounded to seven rounds. Tool failures become tool messages that the model can inspect; unavailable evidence cannot be presented as a successful chart.
+The native graph saves domain views. The composable graphs also save validated renderer layouts, actions, field definitions and tool datasets in `reply.ui`. Its existing state fields and node names are preserved so saved conversations can resume. The model loop is bounded to seven rounds. Tool failures become tool messages that the model can inspect; unavailable evidence cannot be presented as a successful chart.
 
 Keep `interrupt` outside `try/catch`: pausing uses an internal exception. Keep database writes in the separate apply node, and keep them idempotent because a resumed workflow may repeat work. Skein supplies PostgreSQL persistence in production; the [workflow tests](../../apps/expense-agent/tests/unit/workflow.spec.ts) use real `MemorySaver` checkpoints with fake model/database boundaries.
 
@@ -98,6 +114,6 @@ Tailwind utilities describe layout directly in the inline templates. For example
 
 ## Try a small teaching exercise
 
-Open the same saved thread in all three apps. Compare the chart payload in the inspector, select Stock, and explain why the follow-up stays on the same thread. Then draft a purchase, request a quantity revision, and explain why the revised proposal needs a new approval ID.
+Start a fresh chat in each app and ask the same expense question. Compare the payloads in the inspector. In Native Angular select Stock; in the other apps ask for a category filter form and explain how its submission stays on that graph’s thread. Then draft a purchase, request a quantity revision, and explain why the revised proposal needs a new approval ID.
 
 Run `pnpm check` after code changes. Use the [disposable database instructions](../../README.md#verify-the-workspace) for integration tests and the [presenter walkthrough](../presenter.md) for the live demo.

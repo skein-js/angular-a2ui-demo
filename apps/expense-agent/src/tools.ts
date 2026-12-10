@@ -51,6 +51,17 @@ function createTableTool<T extends z.ZodType>(
 }
 
 export const readTools = [
+  createTableTool(
+    'sales_trend',
+    'Sales revenue, units and gross profit by day or month, in chronological order',
+    z.object({
+      month: month.describe('Reporting month in the synthetic shop.'),
+      interval: z
+        .enum(['day', 'month'])
+        .describe('Time bucket; day for a line chart within a month.'),
+    }),
+    (input) => [input.month + '-01', input.interval],
+  ),
   tool(
     async (input) => ({
       kind: 'breakdown',
@@ -155,7 +166,7 @@ const presentTool = tool((value) => value, {
     'Finish the turn with concise text. For a chart or table, set source to the name of the successful tool you just used. Use chart for monthly_expenses and table for other data. Use text when asked for plain text.',
   schema: presentSchema,
 });
-const proposeTool = tool((value) => value, {
+export const proposeTool = tool((value) => value, {
   name: 'propose_change',
   description:
     'Ask the shop owner to review one write. purchase: sku, supplierId, quantity. receive or cancel: orderId. price: sku, price. reserve: sku, customerId, quantity. report: month, title, notes. review: title, notes, optional expenseId. This only prepares approval.',

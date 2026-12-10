@@ -16,6 +16,7 @@ import { ApprovalReview } from './approval-review';
 export interface ResultContext {
   $implicit: Reply;
   category: (detail: unknown) => void;
+  busy: boolean;
 }
 
 @Component({
@@ -61,6 +62,7 @@ export interface ResultContext {
                 [ngTemplateOutletContext]="{
                   $implicit: reply,
                   category: selectCategory,
+                  busy: busy(),
                 }"
               />
             }

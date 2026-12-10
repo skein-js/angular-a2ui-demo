@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SystemMessage } from '@langchain/core/messages';
-import { ChatGoogle } from '@langchain/google/node';
+import { createModel } from './provider.js';
 import { getWriter } from '@langchain/langgraph';
 import { nativeReply } from '../../../../libs/contracts/src/shop.js';
 import { tools } from '../tools.js';
@@ -22,23 +22,6 @@ const instructions = new SystemMessage(
     JSON.stringify(z.toJSONSchema(nativeReply)),
 );
 
-// Construct lazily: lint, tests and builds do not need live Vertex credentials.
-function createShopModel() {
-  const projectId = process.env['GOOGLE_CLOUD_PROJECT'];
-  if (!projectId)
-    throw new Error(
-      'Set GOOGLE_CLOUD_PROJECT and sign in with Application Default Credentials.',
-    );
-  return new ChatGoogle({
-    apiKey: '',
-    platformType: 'gcp',
-    googleAuthOptions: { projectId },
-    location: process.env['GOOGLE_CLOUD_LOCATION'] || 'global',
-    model: process.env['GEMINI_MODEL'] || 'gemini-3.5-flash-lite',
-    maxRetries: 1,
-  }).bindTools(tools);
-}
-
 /** Ask for either tool calls or a final answer; a bounded loop prevents endless tool use. */
 export async function callModel(state: ShopState): Promise<Partial<ShopState>> {
   if (state.rounds >= 7)
@@ -46,10 +29,9 @@ export async function callModel(state: ShopState): Promise<Partial<ShopState>> {
       'I couldn’t finish that request. Try asking for one thing at a time.',
     );
   getWriter()?.({ status: 'Analyzing the request' });
-  const answer = await createShopModel().invoke([
-    instructions,
-    ...state.messages,
-  ]);
+  const answer = await createModel()
+    .bindTools(tools)
+    .invoke([instructions, ...state.messages]);
   if (answer.tool_calls?.length)
     return { messages: [answer], rounds: state.rounds + 1 };
   if (lookupFailed(state.trace)) return finishReply(lookupUnavailable);

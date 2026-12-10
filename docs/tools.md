@@ -4,6 +4,7 @@ The shop data is synthetic. The demo uses October and November 2026 for reports 
 
 | Ask the assistant                                               | Tools it can use                      |
 | --------------------------------------------------------------- | ------------------------------------- |
+| “Show November revenue and gross profit by day.”                | `sales_trend`                         |
 | “Compare October and November sales and gross profit.”          | `compare_sales`                       |
 | “Which products brought in the most revenue in November?”       | `top_products`                        |
 | “What is the price, margin, and available stock for 2 kg rice?” | `find_products`                       |
@@ -38,3 +39,9 @@ Use the exact order number from the receipt when receiving or cancelling. Writes
 - `reporting.stock` has product IDs, prices, on-hand and reserved quantities, availability, and reorder thresholds.
 
 The SQL tool accepts one limited SELECT against one view, with basic comparisons, grouping, sorting, and five aggregate functions. The inspector shows the query and its capped result.
+
+## Catalog and form tools
+
+`shop-json-render` and `shop-a2ui` also expose `get_ui_catalog` (index or selected Zod schemas) and `render_ui` (validate and save the composition). Ask for bar, line, area, pie, doughnut or scatter charts. Line/area data is sorted chronologically; scatter needs numeric x values; part-to-whole charts require a single nonnegative series.
+
+Try “Include a month filter form” or “Create a rice purchase form with quantity initially 24.” Read forms invoke named shop tools. Write forms create a proposal and pause for approval. Record selectors must use tool-returned IDs, and editable fields cannot replace fixed action parameters. Browser values are revalidated on the server.

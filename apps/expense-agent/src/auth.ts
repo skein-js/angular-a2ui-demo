@@ -1,5 +1,9 @@
 import { Auth, HTTPException } from '@langchain/langgraph-sdk/auth';
 import { z } from 'zod';
+import {
+  graphId,
+  graphForRenderer,
+} from '../../../libs/contracts/src/composition.js';
 import { chatRequest, decision } from '../../../libs/contracts/src/shop.js';
 
 // One synthetic shop is shared by the three loopback apps. The origin check is for this local demo.
@@ -11,11 +15,11 @@ const origins = new Set(
 );
 const shopOwner = { identity: 'shop-owner', permissions: [] };
 const createShopThread = z.strictObject({
-  metadata: z.strictObject({ graph_id: z.literal('shop') }),
+  metadata: z.strictObject({ graph_id: graphId }),
 });
 // The sidebar can list shop threads with this small projection of each transcript.
 const searchShopThreads = z.strictObject({
-  metadata: z.strictObject({ graph_id: z.literal('shop') }),
+  metadata: z.strictObject({ graph_id: graphId }),
   limit: z.int().min(1).max(50),
   offset: z.int().nonnegative(),
   sort_by: z.literal('updated_at'),
@@ -27,7 +31,7 @@ const searchShopThreads = z.strictObject({
   }),
 });
 const runOptions = {
-  assistant_id: z.literal('shop'),
+  assistant_id: graphId,
   multitask_strategy: z.literal('reject'),
 };
 const command = z.discriminatedUnion('method', [
@@ -79,7 +83,13 @@ export const auth = new Auth().authenticate(async (request) => {
   const route = threadRoute[2];
   if (request.method === 'POST' && route === '/commands') {
     const body = await request.json().catch(() => null);
-    if (!command.safeParse(body).success)
+    const parsed = command.safeParse(body);
+    if (
+      !parsed.success ||
+      (parsed.data.method === 'run.start' &&
+        graphForRenderer[parsed.data.params.input.request.renderer] !==
+          parsed.data.params.assistant_id)
+    )
       throw new HTTPException(400, { message: 'Invalid shop command.' });
   } else if (
     !(request.method === 'GET' && (route === '' || route === '/state')) &&

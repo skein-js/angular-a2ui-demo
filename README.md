@@ -1,6 +1,6 @@
 # Asha’s Shop Companion
 
-Help Asha investigate expenses, compare suppliers, and approve shop changes. Three Angular apps use one live Gemini agent and the same synthetic Nairobi shop. Each app keeps charts, tables, and approvals inline in the conversation. The side rail keeps spending figures, quick actions, and the message inspector in reach. All three apps use the [LangChain Angular SDK](https://github.com/langchain-ai/langgraphjs/tree/main/libs/sdk-angular) to connect directly to the local Skein server. The LangGraph workflow calls tools and pauses for approvals.
+Help Asha investigate expenses, compare suppliers, and approve shop changes. Three Angular apps use three graph entry points on one Skein backend and the same synthetic Nairobi shop. Each app keeps charts, tables, and approvals inline in the conversation. The side rail keeps spending figures, quick actions, and the message inspector in reach. All three apps use the [LangChain Angular SDK](https://github.com/langchain-ai/langgraphjs/tree/main/libs/sdk-angular) to connect directly to the local Skein server. All graphs share shop tools, data and approval handling. `shop` is the native baseline; `shop-json-render` and `shop-a2ui` compose Angular Material primitives using catalog discovery tools.
 
 ## Run it locally
 
@@ -31,12 +31,22 @@ To rehearse a backend restart, run `npm run dev:services`, then start `pnpm dev:
 ## Try it
 
 1. Open an app, choose **New chat**, and click **November expenses**. The first message creates a Skein thread. The chart shows KSh 120,000 total and KSh 66,000 for Stock (55%).
-2. Choose **Stock** on the chart, or **Show Stock** in the JSON Render app. The same chat shows three ledger entries. Open **Inspect messages** to find the request, tool results, and renderer payload.
+2. In Native Angular, choose **Stock** on the chart. In the composable apps, ask “Show the November Stock ledger entries.” The same chat shows three ledger entries. Open **Inspect messages** to find the request, tool results, and renderer payload.
 3. Use **Low stock**, **Compare rice suppliers**, and **Draft rice order** to reach the 24-bag draft from East Market Wholesale at KSh 280 each. Review the KSh 6,720 proposal before choosing what to do.
 4. To try the revision, choose **Request changes** and enter “Increase to 25 bags, keeping the same supplier.” Approve the new KSh 7,000 proposal to see its receipt.
 5. To try restart and recovery, draft the original 24 bags in a fresh chat. Restart only `pnpm dev:agent` while the proposal is pending, leaving PostgreSQL and Redis up. Reload the same tab, approve the recovered proposal, and check the KSh 6,720 receipt.
 
-All three apps list the same saved shop conversations. Pick an existing thread to see it in that app’s renderer. The `?thread=` URL can reopen the same conversation. **New chat** clears the current view, and the sidebar history stays available.
+Each app lists conversations from its own graph. Keep generated conversations in their original renderer; all graphs still share the same shop records. The `?thread=` URL can reopen the same conversation. **New chat** clears the current view, and the sidebar history stays available.
+
+## Compose reports and forms
+
+In JSON Render or A2UI, try:
+
+- “Show November sales by day as a line chart with revenue and gross profit, followed by a table.”
+- “Compare November actual expenses against budgets in a grouped bar chart. Include a month filter form.”
+- “Create a rice purchase form for East Market Wholesale with an editable quantity, initially 24.”
+
+The model calls `get_ui_catalog` to discover primitives and their Zod descriptions, then `render_ui` to submit a composition. The system prompt contains behavior rules, not the catalog schema. Layout, text, tables, statistics, six chart types and ten form controls share the shop design language. Data values come from successful backend tools. Submitting a write form prepares the same explicit approval used by the native example.
 
 ## Read the code
 
@@ -48,16 +58,16 @@ Each renderer has a matching guide with a source reading order and its own rende
 - [JSON Render](apps/angular-json-render/README.md): a catalog, registry and declarative layout specification.
 - [A2UI](apps/angular-a2ui/README.md): surface lifecycle, component messages and a separate data model.
 
-All three use Tailwind v4 utilities with shared theme tokens. Components remain single TypeScript files with inline templates.
+All three use Tailwind v4 utilities with shared theme tokens. JSON Render and A2UI also use Angular Material controls and Signal Forms. Components remain single TypeScript files with inline templates.
 
-Start in the renderer’s own app. Each app has a `chat/` folder for its chat shell and history service and a `cards/` folder for its results. Each component has its own TypeScript file. The apps share the [reply contracts](libs/contracts/src) and [Skein transport helpers](libs/chat-ui/src/shop-stream.ts).
+Start in the renderer’s own app. Each app has a `chat/` folder for its chat shell and history service and a `cards/` folder for application-owned results. The composable apps also have a `primitives/` folder with one adapter per catalog entry. Each component has its own TypeScript file. The apps share the [reply contracts](libs/contracts/src) and [Skein transport helpers](libs/chat-ui/src/shop-stream.ts).
 
-| Start here                                                                                                                                                                               | Follow this example                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [Agent graph](apps/expense-agent/src/graph.ts) and [tools](apps/expense-agent/src/tools.ts)                                                                                              | A question runs the model and tools. A proposed write pauses at an interrupt.        |
-| [Reply and action schemas](libs/contracts/src/shop.ts) and [renderer payloads](libs/contracts/src/wire.ts)                                                                               | One saved reply becomes a native component, a JSON Render spec, or A2UI messages.    |
-| [Native catalog](apps/angular-native/src/app/native-ui.ts), [JSON Render catalog](apps/angular-json-render/src/app/catalog.ts), and [A2UI catalog](apps/angular-a2ui/src/app/catalog.ts) | Each catalog points to components in its own app.                                    |
-| [Native chat](apps/angular-native/src/app/chat/chat.ts) and [thread history](apps/angular-native/src/app/chat/thread-history.ts)                                                         | See where Angular starts a turn, resumes an approval, or opens a saved conversation. |
+| Start here                                                                                                                                                                               | Follow this example                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [Agent graph](apps/expense-agent/src/graph.ts) and [tools](apps/expense-agent/src/tools.ts)                                                                                              | A question runs the model and tools. A proposed write pauses at an interrupt.          |
+| [Reply and action schemas](libs/contracts/src/shop.ts) and [renderer payloads](libs/contracts/src/wire.ts)                                                                               | Validate native replies and persist generated compositions with trusted data bindings. |
+| [Native catalog](apps/angular-native/src/app/native-ui.ts), [JSON Render catalog](apps/angular-json-render/src/app/catalog.ts), and [A2UI catalog](apps/angular-a2ui/src/app/catalog.ts) | Each catalog points to components in its own app.                                      |
+| [Native chat](apps/angular-native/src/app/chat/chat.ts) and [thread history](apps/angular-native/src/app/chat/thread-history.ts)                                                         | See where Angular starts a turn, resumes an approval, or opens a saved conversation.   |
 
 The [presenter walkthrough](docs/presenter.md) maps the examples to each session. The [tool reference](docs/tools.md) has more prompts for reports, prices, inventory, and customer orders.
 

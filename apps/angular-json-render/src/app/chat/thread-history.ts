@@ -72,7 +72,7 @@ export class ThreadHistory {
     try {
       // Ask Skein for sidebar fields only so opening the list does not load each transcript.
       const results = await threads.search({
-        metadata: { graph_id: 'shop' },
+        metadata: { graph_id: 'shop-json-render' },
         limit: pageSize + 1,
         offset,
         sortBy: 'updated_at',

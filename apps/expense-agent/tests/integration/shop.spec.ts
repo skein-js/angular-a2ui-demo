@@ -3,11 +3,41 @@ import { existsSync } from 'node:fs';
 import { afterAll, expect, test } from 'vitest';
 import { commitChange, prepareChange } from '../../src/approval.js';
 import { monthlyExpenses } from '../../src/analysis.js';
+import { readShopTool } from '../../src/composition/operations.js';
 import { closeDatabases, database, readRows } from '../../src/database.js';
 import { queryReporting } from '../../src/reporting.js';
 
 process.loadEnvFile(existsSync('.env') ? '.env' : '.env.example');
 afterAll(closeDatabases);
+
+test('sales trends aggregate the ledger chronologically with exact numeric series', async () => {
+  const daily = await readShopTool('sales_trend', {
+    month: '2026-11',
+    interval: 'day',
+  });
+  expect(
+    daily.rows.map((row: Record<string, unknown>) => [
+      row['period'],
+      row['revenue'],
+      row['gross_profit'],
+    ]),
+  ).toEqual([
+    ['2026-11-04', 16380, 4620],
+    ['2026-11-11', 7410, 2090],
+    ['2026-11-18', 5640, 1368],
+    ['2026-11-26', 2720, 935],
+  ]);
+  const monthly = await readShopTool('sales_trend', {
+    month: '2026-11',
+    interval: 'month',
+  });
+  expect(monthly.rows).toHaveLength(1);
+  expect(monthly.rows[0]).toMatchObject({
+    period: '2026-11-01',
+    revenue: 32150,
+    gross_profit: 9013,
+  });
+});
 
 test('calculates the November amounts from the same PostgreSQL rows used for drill-down', async () => {
   const expenses = await monthlyExpenses('2026-11');

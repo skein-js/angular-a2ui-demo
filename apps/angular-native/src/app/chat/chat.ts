@@ -110,6 +110,11 @@ import { ChatSession } from './chat-session';
             </p>
             @if (chat.error(); as problem) {
               <p class="px-4 pb-4 text-error" role="alert">{{ problem }}</p>
+              @if (chat.rendererLink(); as url) {
+                <a [href]="url" class="mx-4 mb-4 text-accent underline"
+                  >Open original example</a
+                >
+              }
               @if (chat.canRetry()) {
                 <button
                   class="border-line bg-white text-accent mx-4 mb-4"

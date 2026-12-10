@@ -15,6 +15,10 @@ export function startTurn(state: ShopState): Partial<ShopState> {
   };
   if (turn.kind === 'text')
     return { ...initial, messages: [new HumanMessage(turn.text)] };
+  if (turn.kind === 'ui-action')
+    throw new Error(
+      'Generated UI actions require a renderer-specific shop graph.',
+    );
   const { detail } = turn;
   const period = detail.month === '2026-11' ? 'November' : 'October';
   const question = 'Show ' + detail.category + ' expenses for ' + period + '.';

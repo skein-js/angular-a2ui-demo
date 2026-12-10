@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { composition, uiActionRequest } from './composition';
 
 export const renderer = z.enum(['native', 'json-render', 'a2ui']);
 export type Renderer = z.infer<typeof renderer>;
@@ -53,6 +54,7 @@ export const chatRequest = z.object({
   turn: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('text'), text: notes }),
     z.object({ kind: z.literal('category'), detail: categoryAction }),
+    z.object({ kind: z.literal('ui-action'), detail: uiActionRequest }),
   ]),
 });
 export type ChatRequest = z.infer<typeof chatRequest>;
@@ -112,9 +114,12 @@ export const reply = z.object({
   text: z.string(),
   view: view.nullable(),
   wire: z.unknown().optional(),
+  ui: composition.optional(),
+  interactive: z.boolean().optional(),
 });
 export type Reply = z.infer<typeof reply>;
 export const traceRecord = z.object({
+  id: z.string().optional(),
   tool: z.string(),
   request: z.unknown(),
   result: z.unknown(),
@@ -134,8 +139,6 @@ export function percent(share: number) {
   }).format(share);
 }
 
-export const shopCatalogId =
-  'https://github.com/skein-js/angular-a2ui-demo/catalogs/shop/v1';
 export function shopSurfaceId(replyId: string) {
   return 'shop_' + replyId.replaceAll('-', '');
 }
