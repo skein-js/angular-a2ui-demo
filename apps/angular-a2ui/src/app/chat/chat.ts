@@ -1,10 +1,7 @@
-import { NgTemplateOutlet, JsonPipe } from '@angular/common';
+import { JsonPipe } from '@angular/common';
 import { injectChannelEffect, injectStream } from '@langchain/angular';
 import {
   ChangeDetectionStrategy,
-  ElementRef,
-  afterRenderEffect,
-  viewChild,
   Component,
   DestroyRef,
   TemplateRef,
@@ -19,11 +16,11 @@ import { z } from 'zod';
 import {
   categoryAction,
   chatRequest,
-  decision,
+  type Decision,
   type Renderer,
-  type Reply,
-} from '../../contracts/src/shop';
+} from '../../../../../libs/contracts/src/shop';
 
+import { ShopMessages, type ResultContext } from './shop-messages';
 import { ShopRail } from './shop-rail';
 import { ShopThreads } from './shop-threads';
 import { ThreadHistory } from './thread-history';
@@ -32,7 +29,7 @@ import {
   shopFetch,
   skeinUrl,
   type ShopThread,
-} from './shop-stream';
+} from '../../../../../libs/chat-ui/src/shop-stream';
 const progressEvent = z.object({ payload: z.object({ status: z.string() }) });
 const threadIdParam = 'thread';
 const threadIdValue = z.uuid();
@@ -43,14 +40,8 @@ function parseThreadId(value: unknown) {
 }
 
 type ChatRequest = z.infer<typeof chatRequest>;
-type Decision = z.infer<typeof decision>;
 type Operation =
   { request: ChatRequest; outgoing: string } | { decision: Decision };
-
-interface ResultContext {
-  $implicit: Reply;
-  category: (detail: unknown) => void;
-}
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'The request failed.';
@@ -58,7 +49,7 @@ function errorText(error: unknown) {
 
 @Component({
   selector: 'shop-chat',
-  imports: [NgTemplateOutlet, JsonPipe, ShopRail, ShopThreads],
+  imports: [JsonPipe, ShopMessages, ShopRail, ShopThreads],
   providers: [ThreadHistory],
   host: { '(window:popstate)': 'restoreThreadFromUrl()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -87,65 +78,16 @@ function errorText(error: unknown) {
               <h2>Shop chat</h2>
               <span>Synthetic Nairobi shop data</span>
             </div>
-            <div
-              class="messages"
-              role="log"
-              aria-label="Conversation"
-              #messagesPanel
-            >
-              @for (
-                message of state()?.messages ?? [];
-                track message.id ?? $index
-              ) {
-                <article class="bubble" [class.user]="message.role === 'user'">
-                  <strong>{{
-                    message.role === 'user' ? 'Asha' : 'Assistant'
-                  }}</strong>
-                  <p>{{ message.text }}</p>
-                  @if (message.attachment; as reply) {
-                    <div
-                      class="inline-result"
-                      [attr.id]="
-                        currentApproval(reply) ? 'pending-review' : null
-                      "
-                    >
-                      @if (reply.view?.kind === 'approval') {
-                        <p class="eyebrow review-label">
-                          {{
-                            currentApproval(reply)
-                              ? 'Awaiting your review'
-                              : 'Proposed change'
-                          }}
-                        </p>
-                      }
-                      @if (resultRenderer(); as rendererTemplate) {
-                        <ng-container
-                          [ngTemplateOutlet]="rendererTemplate"
-                          [ngTemplateOutletContext]="{
-                            $implicit: reply,
-                            category: requestCategory,
-                          }"
-                        />
-                      }
-                      @if (currentApproval(reply); as pending) {
-                        <ng-container
-                          [ngTemplateOutlet]="reviewControls"
-                          [ngTemplateOutletContext]="{ $implicit: pending }"
-                        />
-                      }
-                    </div>
-                  }
-                </article>
-              } @empty {
-                <p class="empty">Ask about spending, stock, or orders.</p>
-              }
-              @if (outgoing(); as text) {
-                <article class="bubble user">
-                  <strong>Asha</strong>
-                  <p>{{ text }}</p>
-                </article>
-              }
-            </div>
+            <shop-messages
+              [messages]="state()?.messages ?? []"
+              [renderer]="resultRenderer()"
+              [outgoing]="outgoing()"
+              [busy]="busy()"
+              [pendingReplyId]="approval()?.id ?? null"
+              [retryApproval]="state()?.retryApproval ?? false"
+              (category)="requestCategory($event)"
+              (decided)="decide($event)"
+            />
             <form class="composer" (submit)="submit($event)">
               <label class="sr-only" for="prompt"
                 >Message the shop assistant</label
@@ -205,52 +147,6 @@ function errorText(error: unknown) {
           </aside>
         </div>
       </div>
-      <ng-template #reviewControls let-pending>
-        <div class="decision-actions">
-          <button
-            type="button"
-            [disabled]="busy()"
-            (click)="decide('approve', pending.approvalId)"
-          >
-            Approve
-          </button>
-          <button
-            class="secondary"
-            type="button"
-            [disabled]="busy()"
-            (click)="revising.update((open) => !open)"
-          >
-            Request changes
-          </button>
-          <button
-            class="secondary"
-            type="button"
-            [disabled]="busy()"
-            (click)="decide('reject', pending.approvalId)"
-          >
-            Reject
-          </button>
-        </div>
-        @if (revising()) {
-          <form
-            class="composer revise"
-            (submit)="revise($event, pending.approvalId)"
-          >
-            <label class="sr-only" for="change-note">What should change?</label>
-            <input
-              id="change-note"
-              maxlength="1200"
-              placeholder="What should change?"
-              [value]="revision()"
-              (input)="revision.set(changeNote.value)"
-              #changeNote
-            />
-            <button type="submit" [disabled]="busy() || !revision().trim()">
-              Send changes
-            </button>
-          </form>
-        }
-      </ng-template>
       <ng-content />
     </main>
   `,
@@ -265,18 +161,11 @@ export class ShopChat implements OnInit {
   protected readonly error = signal('');
   protected readonly busy = signal(false);
   protected readonly draft = signal('');
-  protected readonly revision = signal('');
-  protected readonly revising = signal(false);
   protected readonly inspector = signal(false);
   protected readonly outgoing = signal('');
   protected readonly request = signal<unknown>(null);
   protected readonly canRetry = signal(false);
   protected readonly history = inject(ThreadHistory);
-  private readonly messagesPanel =
-    viewChild<ElementRef<HTMLElement>>('messagesPanel');
-  private readonly messageCount = computed(
-    () => this.state()?.messages.length ?? 0,
-  );
   protected readonly latestChart = computed(() => {
     const item = this.state()?.messages.findLast(
       (message) => message.attachment?.view?.kind === 'breakdown',
@@ -286,9 +175,11 @@ export class ShopChat implements OnInit {
   });
   protected readonly approval = computed(() => {
     const result = this.state();
-    const view = result?.reply?.view;
-    return result?.status === 'interrupted' && view?.kind === 'approval'
-      ? view.data
+    const reply = result?.reply;
+    return result?.status === 'interrupted' &&
+      result.interruptId &&
+      reply?.view?.kind === 'approval'
+      ? { id: reply.id, ...reply.view.data }
       : null;
   });
   protected readonly blocked = computed(
@@ -307,6 +198,7 @@ export class ShopChat implements OnInit {
     },
   });
   protected readonly activeThreadId = this.threadId.asReadonly();
+  // Ignore responses from the thread that was open before navigation.
   private generation = 0;
   private previous?: Operation;
   private readonly destroy = inject(DestroyRef);
@@ -319,23 +211,9 @@ export class ShopChat implements OnInit {
           this.status.set(value.data.payload.status);
       },
     });
-    afterRenderEffect(() => {
-      this.messageCount();
-      this.outgoing();
-      const container = this.messagesPanel()?.nativeElement;
-      if (container) container.scrollTop = container.scrollHeight;
-    });
     this.destroy.onDestroy(() => {
       this.generation += 1;
     });
-  }
-
-  protected currentApproval(reply: Reply) {
-    const pending = this.approval();
-    return reply.view?.kind === 'approval' &&
-      pending?.approvalId === reply.view.data.approvalId
-      ? pending
-      : null;
   }
 
   ngOnInit() {
@@ -357,11 +235,7 @@ export class ShopChat implements OnInit {
   }
 
   protected restoreThreadFromUrl() {
-    if (this.busy()) {
-      // Keep navigation tied to the active operation until it finishes.
-      this.writeThreadUrl(this.threadId(), true);
-      return;
-    }
+    // Let the browser select the chat. Late run results are ignored by reset().
     const param = new URL(window.location.href).searchParams.get(threadIdParam);
     void this.changeThread(parseThreadId(param), true);
   }
@@ -377,7 +251,7 @@ export class ShopChat implements OnInit {
       return;
     }
     this.selectThread(id, replace);
-    if (id && (await this.restore(id)) === null) {
+    if (id && (await this.restore(id)) === null && id === this.threadId()) {
       this.selectThread(null, true);
       void this.loadThreads();
       this.error.set('That conversation is no longer available.');
@@ -435,22 +309,9 @@ export class ShopChat implements OnInit {
     });
   };
 
-  protected decide(kind: 'approve' | 'reject', approvalId: string) {
-    if (!this.busy())
-      void this.start({ decision: { decision: kind, approvalId } });
-  }
-
-  protected revise(event: Event, approvalId: string) {
-    event.preventDefault();
-    if (this.busy() || !this.revision().trim()) return;
-    const choice = decision.parse({
-      decision: 'revise',
-      approvalId,
-      note: this.revision().trim(),
-    });
-    this.revision.set('');
-    this.revising.set(false);
-    void this.start({ decision: choice });
+  protected decide(decision: Decision) {
+    if (!this.busy() && this.approval()?.approvalId === decision.approvalId)
+      void this.start({ decision });
   }
 
   protected async retry() {
@@ -459,7 +320,7 @@ export class ShopChat implements OnInit {
     const previous = this.previous;
     if (id) {
       const result = await this.restore(id);
-      if (result === undefined) return;
+      if (result === undefined || id !== this.threadId()) return;
       if (result === null) {
         if (previous) await this.start(previous);
         return;
@@ -493,8 +354,6 @@ export class ShopChat implements OnInit {
     this.busy.set(false);
     this.outgoing.set('');
     this.request.set(null);
-    this.revising.set(false);
-    this.revision.set('');
     this.draft.set('');
   }
 
@@ -548,6 +407,7 @@ export class ShopChat implements OnInit {
 
   private async start(operation: Operation) {
     const token = this.generation;
+    const interruptId = this.state()?.interruptId;
     this.previous = operation;
     this.busy.set(true);
     this.error.set('');
@@ -565,7 +425,7 @@ export class ShopChat implements OnInit {
           { threadId: this.threadId() },
         );
       } else {
-        const interruptId = this.state()?.interruptId;
+        // The approval ID identifies the proposal. Skein resumes by its separate interrupt ID.
         if (!interruptId || this.stream.threadId() !== this.threadId())
           throw new Error('Retry to reconnect to the pending approval.');
         await this.stream.respond(operation.decision, { interruptId });
@@ -579,6 +439,7 @@ export class ShopChat implements OnInit {
         await this.load(id, token),
         token,
         operation,
+        interruptId,
       );
       if (token !== this.generation) return;
       void this.loadThreads();
@@ -604,7 +465,9 @@ export class ShopChat implements OnInit {
     initial: ShopThread,
     token: number,
     operation?: Operation,
+    interruptId?: string | null,
   ) {
+    // A queued run can be accepted before its checkpoint reflects this action.
     let current = initial;
     for (
       let attempt = 0;
@@ -615,9 +478,8 @@ export class ShopChat implements OnInit {
         !operation ||
         ('request' in operation
           ? current.request?.requestId === operation.request.requestId
-          : current.reply?.view?.kind !== 'approval' ||
-            current.reply.view.data.approvalId !==
-              operation.decision.approvalId);
+          : current.interruptId !== interruptId &&
+            (current.status !== 'interrupted' || current.interruptId !== null));
       if (current.status === 'error' || (observed && current.status !== 'busy'))
         return current;
       await new Promise((resolve) => setTimeout(resolve, 1000));

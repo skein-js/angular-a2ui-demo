@@ -30,7 +30,12 @@ import {
   type ShopView,
   type TraceRecord,
 } from '../../../libs/contracts/src/shop.js';
-import { commitChange, prepareChange, type PendingChange } from './approval.js';
+import {
+  ChangeConflict,
+  commitChange,
+  prepareChange,
+  type PendingChange,
+} from './approval.js';
 import { presentSchema, readTools, tools } from './tools.js';
 
 const Input = Annotation.Root({ request: Annotation<unknown>() });
@@ -45,6 +50,7 @@ const State = Annotation.Root({
   }),
   pending: Annotation<PendingChange | null>(),
   approved: Annotation<boolean>(),
+  retryApproval: Annotation<boolean>(),
   rounds: Annotation<number>(),
   finished: Annotation<boolean>(),
 });
@@ -99,6 +105,7 @@ async function start(state: ShopState): Promise<Partial<ShopState>> {
     trace: [],
     pending: null,
     approved: false,
+    retryApproval: false,
     rounds: 0,
     finished: false,
   };
@@ -143,6 +150,7 @@ async function ask(state: ShopState): Promise<Partial<ShopState>> {
   const answer = await model().invoke([instructions, ...state.messages]);
   if (answer.tool_calls?.length)
     return { messages: [answer], rounds: state.rounds + 1 };
+  if (lookupFailed(state.trace)) return finish(lookupUnavailable);
   return finish(answer.text.trim() || 'Could you narrow down your request?');
 }
 
@@ -161,20 +169,29 @@ function finish(
   return { reply: response, messages: [assistant(response)], finished: true };
 }
 
+const lookupUnavailable =
+  'I couldn’t get the shop data for that answer. Please try again.';
+
+function lookupFailed(trace: TraceRecord[]) {
+  return readTools.some(({ name }) => {
+    const result = trace.findLast((row) => row.tool === name)?.result;
+    return typeof result === 'object' && result !== null && 'error' in result;
+  });
+}
+
 function display(
   value: unknown,
-  state: ShopState,
+  trace: TraceRecord[],
 ): { text: string; view: ShopView | null } {
   const choice = presentSchema.parse(value);
-  const chosen = state.trace.findLast(
-    (row) => row.tool === choice.source,
-  )?.result;
-  const fallback = state.trace.findLast((row) =>
-    choice.view === 'chart'
-      ? readChart(row.result).success
-      : table.safeParse(row.result).success,
-  )?.result;
-  const evidence = chosen ?? fallback;
+  // The card uses evidence from the tool that Gemini named for this reply.
+  const evidence = trace.findLast((row) => row.tool === choice.source)?.result;
+  if (choice.view === 'text') {
+    const available = choice.source
+      ? readChart(evidence).success || table.safeParse(evidence).success
+      : !lookupFailed(trace);
+    if (available) return { text: choice.text, view: null };
+  }
   if (choice.view === 'chart') {
     const chart = readChart(evidence);
     if (chart.success) {
@@ -199,7 +216,7 @@ function display(
     if (dataset.success)
       return { text: choice.text, view: { kind: 'table', data: dataset.data } };
   }
-  return { text: choice.text, view: null };
+  throw new Error(lookupUnavailable);
 }
 
 async function useTools(state: ShopState): Promise<Partial<ShopState>> {
@@ -213,7 +230,7 @@ async function useTools(state: ShopState): Promise<Partial<ShopState>> {
     try {
       getWriter()?.({ status: 'Running ' + call.name, tool: call.name });
       if (call.name === 'show_result') {
-        final = display(call.args, { ...state, trace });
+        final = display(call.args, trace);
         result = 'Result delivered.';
       } else if (call.name === 'propose_change') {
         if (message.tool_calls?.length !== 1)
@@ -233,6 +250,8 @@ async function useTools(state: ShopState): Promise<Partial<ShopState>> {
         result = await (selected as StructuredToolInterface).invoke(call.args);
       }
     } catch (error) {
+      if (call.name === 'show_result')
+        final = { text: lookupUnavailable, view: null };
       result = {
         error: error instanceof Error ? error.message : 'The shop tool failed.',
       };
@@ -283,6 +302,14 @@ function approve(state: ShopState): Partial<ShopState> {
       details: pending.details,
     }),
   );
+  // A previous approval may have committed before the connection failed.
+  if (state.retryApproval) {
+    return {
+      approved:
+        choice.decision === 'approve' &&
+        choice.approvalId === pending.approvalId,
+    };
+  }
   if (choice.approvalId !== pending.approvalId)
     throw new Error('That approval no longer matches the pending change.');
   if (choice.decision === 'reject')
@@ -326,13 +353,27 @@ async function apply(state: ShopState): Promise<Partial<ShopState>> {
       }),
       pending: null,
       approved: false,
+      retryApproval: false,
     };
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : 'The change could not be applied.';
-    return { ...finish(message), pending: null, approved: false };
+    if (error instanceof ChangeConflict) {
+      return {
+        ...finish(error.message),
+        pending: null,
+        approved: false,
+        retryApproval: false,
+      };
+    }
+    const response = respond(
+      'I couldn’t confirm the save. Retry to apply this approval or recover its receipt.',
+      { kind: 'approval', data: state.pending },
+    );
+    return {
+      reply: response,
+      messages: [assistant(response)],
+      approved: false,
+      retryApproval: true,
+    };
   }
 }
 
@@ -358,8 +399,19 @@ export const graph = new StateGraph({ state: State, input: Input })
   )
   .addConditionalEdges(
     'approval',
-    (state) => (state.approved ? 'apply' : state.finished ? END : 'model'),
-    ['apply', END, 'model'],
+    (state) =>
+      state.approved
+        ? 'apply'
+        : state.retryApproval
+          ? 'approval'
+          : state.finished
+            ? END
+            : 'model',
+    ['apply', 'approval', END, 'model'],
   )
-  .addEdge('apply', END)
+  .addConditionalEdges(
+    'apply',
+    (state) => (state.retryApproval ? 'approval' : END),
+    ['approval', END],
+  )
   .compile();

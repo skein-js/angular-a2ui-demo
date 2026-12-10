@@ -8,6 +8,7 @@ const key = z.string().trim().min(1).max(80);
 const notes = z.string().trim().min(1).max(1200);
 const amount = z.int().min(1).max(1_000_000);
 const quantity = z.int().min(1).max(500);
+
 export const proposal = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('purchase'),
@@ -37,6 +38,7 @@ export const decision = z.discriminatedUnion('decision', [
     note: notes,
   }),
 ]);
+export type Decision = z.infer<typeof decision>;
 export const categoryAction = z.object({
   action: z.literal('open_category'),
   replyId: z.uuid(),

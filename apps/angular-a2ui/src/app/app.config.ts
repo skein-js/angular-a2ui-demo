@@ -1,19 +1,12 @@
 import {
-  ApplicationConfig,
-  Injectable,
+  type ApplicationConfig,
   inject,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideA2UI } from '@a2ui/angular';
-import { Subject } from 'rxjs';
-import { z } from 'zod';
 import { categoryAction } from '../../../../libs/contracts/src/shop';
 import { shopCatalog } from './catalog';
-
-@Injectable({ providedIn: 'root' })
-export class SurfaceActions {
-  readonly category = new Subject<z.infer<typeof categoryAction>>();
-}
+import { SurfaceActions } from './surface-actions';
 
 export const appConfig: ApplicationConfig = {
   providers: [

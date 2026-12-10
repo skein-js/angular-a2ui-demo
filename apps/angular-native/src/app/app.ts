@@ -5,7 +5,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ShopChat } from '../../../../libs/chat-ui/src/chat';
+import { ShopChat } from './chat/chat';
 import { NativeResult } from './native-result';
 import { NativeUi } from './native-ui';
 

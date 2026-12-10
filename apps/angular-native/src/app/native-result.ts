@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Reply } from '../../../../libs/contracts/src/shop';
-import { ExpenseChart } from '../../../../libs/chat-ui/src/result-cards';
+import { ExpenseChart } from './cards/expense-chart';
 import { NativeUi } from './native-ui';
 
 @Component({

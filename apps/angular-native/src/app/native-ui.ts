@@ -5,11 +5,9 @@ import {
   categoryAction,
   nativeReply,
 } from '../../../../libs/contracts/src/shop';
-import {
-  ApprovalSummary,
-  DataTable,
-  ExpenseChart,
-} from '../../../../libs/chat-ui/src/result-cards';
+import { ApprovalSummary } from './cards/approval-summary';
+import { DataTable } from './cards/data-table';
+import { ExpenseChart } from './cards/expense-chart';
 
 type NativeEvent = z.infer<typeof categoryAction>;
 type NativeCard = { component: Type<unknown>; inputs: Record<string, unknown> };

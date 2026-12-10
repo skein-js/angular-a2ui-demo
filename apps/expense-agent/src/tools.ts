@@ -145,7 +145,7 @@ export const presentSchema = z.object({
 const presentTool = tool((value) => value, {
   name: 'show_result',
   description:
-    'Finish the turn with concise text and optionally show evidence from the named tool you just used. Use chart for monthly_expenses and table for other data. Use text when asked for plain text.',
+    'Finish the turn with concise text. For a chart or table, set source to the name of the successful tool you just used. Use chart for monthly_expenses and table for other data. Use text when asked for plain text.',
   schema: presentSchema,
 });
 const proposeTool = tool((value) => value, {

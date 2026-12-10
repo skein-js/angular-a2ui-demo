@@ -4,7 +4,11 @@ import {
   input,
   output,
 } from '@angular/core';
-import { currency, percent, type Breakdown } from '../../contracts/src/shop';
+import {
+  currency,
+  percent,
+  type Breakdown,
+} from '../../../../../libs/contracts/src/shop';
 
 import { shopShortcuts } from './shop-shortcuts';
 

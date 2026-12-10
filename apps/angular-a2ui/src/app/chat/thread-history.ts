@@ -24,6 +24,7 @@ function threadTitle(value: unknown) {
   );
 }
 
+// ShopChat provides this service so its sidebar state follows the chat shell lifecycle.
 @Injectable()
 export class ThreadHistory {
   private readonly rows = signal<ThreadSummary[]>([]);

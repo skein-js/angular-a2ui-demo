@@ -40,12 +40,14 @@ All three apps list the same saved shop conversations. Pick an existing thread t
 
 ## Read the code
 
+Start in the renderer’s own app. Each app has a `chat/` folder for its chat shell and history service and a `cards/` folder for its results. Each component has its own TypeScript file. The apps share the [reply contracts](libs/contracts/src) and [Skein transport helpers](libs/chat-ui/src/shop-stream.ts).
+
 | Start here                                                                                                                                                                               | Follow this example                                                                  |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | [Agent graph](apps/expense-agent/src/graph.ts) and [tools](apps/expense-agent/src/tools.ts)                                                                                              | A question runs the model and tools. A proposed write pauses at an interrupt.        |
 | [Reply and action schemas](libs/contracts/src/shop.ts) and [renderer payloads](libs/contracts/src/wire.ts)                                                                               | One saved reply becomes a native component, a JSON Render spec, or A2UI messages.    |
-| [Native catalog](apps/angular-native/src/app/native-ui.ts), [JSON Render catalog](apps/angular-json-render/src/app/catalog.ts), and [A2UI catalog](apps/angular-a2ui/src/app/catalog.ts) | Each renderer uses the shared chart, table and approval components.                  |
-| [Shared chat](libs/chat-ui/src/chat.ts) and [thread history](libs/chat-ui/src/thread-history.ts)                                                                                         | See where Angular starts a turn, resumes an approval, or opens a saved conversation. |
+| [Native catalog](apps/angular-native/src/app/native-ui.ts), [JSON Render catalog](apps/angular-json-render/src/app/catalog.ts), and [A2UI catalog](apps/angular-a2ui/src/app/catalog.ts) | Each catalog points to components in its own app.                                    |
+| [Native chat](apps/angular-native/src/app/chat/chat.ts) and [thread history](apps/angular-native/src/app/chat/thread-history.ts)                                                         | See where Angular starts a turn, resumes an approval, or opens a saved conversation. |
 
 The [presenter walkthrough](docs/presenter.md) maps the examples to each session. The [tool reference](docs/tools.md) has more prompts for reports, prices, inventory, and customer orders.
 

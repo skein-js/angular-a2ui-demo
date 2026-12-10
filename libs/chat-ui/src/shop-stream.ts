@@ -40,6 +40,7 @@ const checkpointValues = z.object({
   messages: z.array(z.unknown()).default([]),
   request: chatRequest.optional(),
   reply: reply.nullable().optional(),
+  retryApproval: z.boolean().default(false),
   trace: z.array(traceRecord).default([]),
 });
 const message = z.object({
@@ -60,6 +61,7 @@ export function readThread(
   status: string,
 ) {
   const state = checkpointValues.parse(checkpoint.values ?? {});
+  // Render human messages and final assistant replies from the checkpoint.
   const messages = state.messages.flatMap((raw) => {
     const parsed = message.safeParse(raw);
     if (!parsed.success || parsed.data.tool_calls?.length) return [];
@@ -86,6 +88,7 @@ export function readThread(
   const latest = state.reply ?? null;
   const approvalId =
     latest?.view?.kind === 'approval' ? latest.view.data.approvalId : null;
+  // Find the interrupt belonging to the proposal displayed in this thread.
   const interruptId =
     checkpoint.tasks
       .flatMap((task) => task.interrupts)
@@ -98,6 +101,7 @@ export function readThread(
     status,
     request: state.request ?? null,
     interruptId,
+    retryApproval: state.retryApproval,
     messages,
     reply: encode(latest, format),
     trace: state.trace,

@@ -15,7 +15,7 @@ const eslintConfig = [
         {
           enforceBuildableLibDependency: true,
           allow: [
-            '^(?:\\.\\./)+(?:libs/)?(?:contracts/src/shop|chat-ui/src/(?:chat|result-cards|shop-rail))(?:\\.js)?$',
+            '^(?:\\.\\./)+(?:libs/)?(?:contracts/src/shop|chat-ui/src/shop-stream)(?:\\.js)?$',
             '^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$',
           ],
           depConstraints: [

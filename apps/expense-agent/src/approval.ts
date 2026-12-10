@@ -17,12 +17,14 @@ export interface PendingChange {
   observed: string;
 }
 
+export class ChangeConflict extends Error {}
+
 type Query = Pick<PoolClient, 'query'>;
 
 async function one(db: Query, text: string, params: unknown[]) {
   const result = await db.query(text, params);
   const row = result.rows[0];
-  if (!row) throw new Error('That shop record was not found.');
+  if (!row) throw new ChangeConflict('That shop record was not found.');
   return row;
 }
 
@@ -35,7 +37,7 @@ async function describe(db: Query, change: Proposal) {
         [change.sku, change.supplierId],
       );
       if (change.quantity < row.min_quantity)
-        throw new Error(
+        throw new ChangeConflict(
           'Quantity is below the supplier minimum of ' + row.min_quantity + '.',
         );
       return {
@@ -58,7 +60,9 @@ async function describe(db: Query, change: Proposal) {
         [change.orderId],
       );
       if (row.status !== 'ordered')
-        throw new Error('This purchase order has already been received.');
+        throw new ChangeConflict(
+          'This purchase order has already been received.',
+        );
       return {
         title: 'Receive purchase order',
         details: [
@@ -90,7 +94,7 @@ async function describe(db: Query, change: Proposal) {
         [change.sku, change.customerId],
       );
       if (row.available < change.quantity)
-        throw new Error(
+        throw new ChangeConflict(
           'Only ' + row.available + ' units are available to reserve.',
         );
       return {
@@ -110,7 +114,7 @@ async function describe(db: Query, change: Proposal) {
         [change.orderId],
       );
       if (row.status !== 'reserved')
-        throw new Error('This order is no longer reserved.');
+        throw new ChangeConflict('This order is no longer reserved.');
       return {
         title: 'Cancel customer order',
         details: [
@@ -271,6 +275,7 @@ async function applyChange(
 
 export async function commitChange(pending: PendingChange): Promise<Receipt> {
   const client = await database('writer').connect();
+  let discardClient = false;
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(90741)');
@@ -285,7 +290,7 @@ export async function commitChange(pending: PendingChange): Promise<Receipt> {
     }
     const current = await describe(client, pending.proposal);
     if (current.observed !== pending.observed) {
-      throw new Error(
+      throw new ChangeConflict(
         'The shop record changed while you were reviewing it. Ask for a fresh proposal.',
       );
     }
@@ -301,9 +306,11 @@ export async function commitChange(pending: PendingChange): Promise<Receipt> {
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {
+      discardClient = true;
+    });
     throw error;
   } finally {
-    client.release();
+    client.release(discardClient);
   }
 }
