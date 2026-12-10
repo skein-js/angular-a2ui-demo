@@ -1,94 +1,88 @@
 import { JsonPipe } from '@angular/common';
-import { injectChannelEffect, injectStream } from '@langchain/angular';
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   TemplateRef,
-  computed,
   contentChild,
   inject,
   input,
   signal,
   type OnInit,
 } from '@angular/core';
-import { z } from 'zod';
 import {
   categoryAction,
-  chatRequest,
   type Decision,
   type Renderer,
 } from '../../../../../libs/contracts/src/shop';
-
 import { ShopMessages, type ResultContext } from './shop-messages';
 import { ShopRail } from './shop-rail';
 import { ShopThreads } from './shop-threads';
 import { ThreadHistory } from './thread-history';
-import {
-  readThread,
-  shopFetch,
-  skeinUrl,
-  type ShopThread,
-} from '../../../../../libs/chat-ui/src/shop-stream';
-const progressEvent = z.object({ payload: z.object({ status: z.string() }) });
-const threadIdParam = 'thread';
-const threadIdValue = z.uuid();
+import { ThreadLocation } from './thread-location';
+import { ChatConnection } from './chat-connection';
+import { ChatSession } from './chat-session';
 
-function parseThreadId(value: unknown) {
-  const parsed = threadIdValue.safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
-
-type ChatRequest = z.infer<typeof chatRequest>;
-type Operation =
-  { request: ChatRequest; outgoing: string } | { decision: Decision };
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : 'The request failed.';
-}
-
+// The shell owns user input and layout. ChatSession owns the asynchronous conversation lifecycle.
 @Component({
   selector: 'shop-chat',
   imports: [JsonPipe, ShopMessages, ShopRail, ShopThreads],
-  providers: [ThreadHistory],
+  providers: [ThreadHistory, ThreadLocation, ChatConnection, ChatSession],
   host: { '(window:popstate)': 'restoreThreadFromUrl()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="shop-workspace">
+    <main
+      class="grid min-h-dvh grid-cols-[clamp(168px,16vw,240px)_minmax(0,1fr)] workspace:h-dvh max-[640px]:grid-cols-1 max-[640px]:content-start"
+    >
       <shop-threads
-        [threads]="history.entries()"
-        [activeId]="activeThreadId()"
-        [busy]="busy()"
-        [loading]="history.loading()"
-        [unavailable]="history.unavailable()"
-        [hasMore]="history.hasMore()"
+        [threads]="chat.history.entries()"
+        [activeId]="chat.activeThreadId()"
+        [busy]="chat.busy()"
+        [loading]="chat.history.loading()"
+        [unavailable]="chat.history.unavailable()"
+        [hasMore]="chat.history.hasMore()"
         (newChat)="newChat()"
         (selected)="openThread($event)"
-        (retry)="loadThreads()"
-        (loadMore)="loadThreads(true)"
+        (retry)="chat.loadThreads()"
+        (loadMore)="chat.loadThreads(true)"
       />
-      <div class="workspace-body">
-        <header class="top">
-          <p class="eyebrow">{{ label() }} · Skein JS</p>
+      <div
+        class="flex min-w-0 flex-col p-[clamp(0.85rem,1.85vw,1.9rem)] workspace:min-h-0"
+      >
+        <header class="mb-[22px]">
+          <p
+            class="m-0 text-[0.78rem] font-[750] tracking-[0.04em] text-accent"
+          >
+            {{ label() }} · Skein JS
+          </p>
           <h1>Asha’s Shop Companion</h1>
         </header>
-        <div class="panes">
-          <section class="conversation" aria-label="Shop chat">
-            <div class="pane-heading">
+        <div
+          class="grid grid-cols-[minmax(0,1fr)_clamp(202px,22vw,320px)] items-start gap-[clamp(12px,1.3vw,20px)] workspace:min-h-0 workspace:flex-1 workspace:items-stretch max-[850px]:grid-cols-1"
+        >
+          <section
+            class="min-w-0 overflow-hidden rounded-[17px] border border-line bg-white workspace:flex workspace:min-h-0 workspace:flex-col"
+            aria-label="Shop chat"
+          >
+            <div
+              class="flex min-h-[52px] items-center justify-between gap-3 border-b border-line px-4 py-[0.7rem] [&>span]:text-[0.88rem] [&>span]:text-muted"
+            >
               <h2>Shop chat</h2>
               <span>Synthetic Nairobi shop data</span>
             </div>
             <shop-messages
-              [messages]="state()?.messages ?? []"
+              [messages]="chat.state()?.messages ?? []"
               [renderer]="resultRenderer()"
-              [outgoing]="outgoing()"
-              [busy]="busy()"
-              [pendingReplyId]="approval()?.id ?? null"
-              [retryApproval]="state()?.retryApproval ?? false"
+              [outgoing]="chat.outgoing()"
+              [busy]="chat.busy()"
+              [pendingReplyId]="chat.approval()?.id ?? null"
+              [retryApproval]="chat.state()?.retryApproval ?? false"
               (category)="requestCategory($event)"
               (decided)="decide($event)"
             />
-            <form class="composer" (submit)="submit($event)">
+            <form
+              class="flex flex-wrap gap-[0.55rem] px-4 pb-4 pt-4"
+              (submit)="submit($event)"
+            >
               <label class="sr-only" for="prompt"
                 >Message the shop assistant</label
               >
@@ -99,32 +93,49 @@ function errorText(error: unknown) {
                 #promptInput
                 placeholder="Message the shop assistant"
                 maxlength="1200"
-                [disabled]="blocked()"
+                [disabled]="chat.blocked()"
               />
-              <button type="submit" [disabled]="blocked() || !draft().trim()">
+              <button
+                type="submit"
+                [disabled]="chat.blocked() || !draft().trim()"
+              >
                 Send
               </button>
             </form>
-            <p class="status" role="status">{{ status() }}</p>
-            @if (error(); as problem) {
-              <p class="error" role="alert">{{ problem }}</p>
-              @if (canRetry()) {
-                <button class="secondary" type="button" (click)="retry()">
+            <p
+              class="px-4 text-[0.88rem] text-muted not-empty:pb-4"
+              role="status"
+            >
+              {{ chat.status() }}
+            </p>
+            @if (chat.error(); as problem) {
+              <p class="px-4 pb-4 text-error" role="alert">{{ problem }}</p>
+              @if (chat.canRetry()) {
+                <button
+                  class="border-line bg-white text-accent mx-4 mb-4"
+                  type="button"
+                  (click)="chat.retry()"
+                >
                   Retry
                 </button>
               }
             }
           </section>
-          <aside class="rail" aria-label="Shop overview">
+          <aside
+            class="grid min-w-0 content-start gap-3 workspace:overflow-auto"
+            aria-label="Shop overview"
+          >
             <shop-rail
-              [snapshot]="latestChart()"
-              [disabled]="blocked()"
-              [waiting]="approval() !== null"
+              [snapshot]="chat.latestChart()"
+              [disabled]="chat.blocked()"
+              [waiting]="chat.approval() !== null"
               (chosen)="ask($event)"
             />
-            <div class="rail-card tools">
+            <div
+              class="rounded-[14px] border border-line bg-white p-[0.95rem] [&_p]:mt-[0.45rem] [&_p]:text-[0.88rem] [&_p]:text-muted tools"
+            >
               <button
-                class="secondary"
+                class="border-line bg-white text-accent"
                 type="button"
                 [attr.aria-expanded]="inspector()"
                 (click)="inspector.update((open) => !open)"
@@ -132,14 +143,18 @@ function errorText(error: unknown) {
                 {{ inspector() ? 'Hide messages' : 'Inspect messages' }}
               </button>
               @if (inspector()) {
-                <section class="inspector" aria-label="Message inspector">
+                <section
+                  class="mt-[0.8rem] -mx-[0.3rem] -mb-[0.3rem] border-t border-line bg-white px-[0.3rem] pt-[0.65rem] [&_h3]:mb-[0.35rem] [&_h3]:text-[0.85rem]"
+                  aria-label="Message inspector"
+                >
                   <h3>Latest request</h3>
-                  <pre tabindex="0">{{ request() | json }}</pre>
+                  <pre tabindex="0">{{ chat.request() | json }}</pre>
                   <h3>Tool calls</h3>
-                  <pre tabindex="0">{{ state()?.trace | json }}</pre>
+                  <pre tabindex="0">{{ chat.state()?.trace | json }}</pre>
                   <h3>Renderer reply</h3>
                   <pre tabindex="0">{{
-                    state()?.reply?.wire ?? state()?.reply?.text | json
+                    chat.state()?.reply?.wire ?? chat.state()?.reply?.text
+                      | json
                   }}</pre>
                 </section>
               }
@@ -154,152 +169,54 @@ function errorText(error: unknown) {
 export class ShopChat implements OnInit {
   readonly format = input.required<Renderer>();
   readonly label = input.required<string>();
-  protected readonly resultRenderer =
-    contentChild<TemplateRef<ResultContext>>('resultRenderer');
-  protected readonly state = signal<ShopThread | null>(null);
-  protected readonly status = signal('');
-  protected readonly error = signal('');
-  protected readonly busy = signal(false);
+  protected readonly chat = inject(ChatSession);
   protected readonly draft = signal('');
   protected readonly inspector = signal(false);
-  protected readonly outgoing = signal('');
-  protected readonly request = signal<unknown>(null);
-  protected readonly canRetry = signal(false);
-  protected readonly history = inject(ThreadHistory);
-  protected readonly latestChart = computed(() => {
-    const item = this.state()?.messages.findLast(
-      (message) => message.attachment?.view?.kind === 'breakdown',
-    );
-    const view = item?.attachment?.view;
-    return view?.kind === 'breakdown' ? view.data : null;
-  });
-  protected readonly approval = computed(() => {
-    const result = this.state();
-    const reply = result?.reply;
-    return result?.status === 'interrupted' &&
-      result.interruptId &&
-      reply?.view?.kind === 'approval'
-      ? { id: reply.id, ...reply.view.data }
-      : null;
-  });
-  protected readonly blocked = computed(
-    () => this.busy() || this.approval() !== null,
-  );
-  private readonly threadId = signal<string | null>(null);
-  private readonly stream = injectStream<{ request: ChatRequest }>({
-    assistantId: 'shop',
-    apiUrl: skeinUrl,
-    fetch: shopFetch,
-    threadId: this.threadId,
-    optimistic: false,
-    onThreadId: (id) => {
-      this.threadId.set(id);
-      localStorage.setItem(this.storageKey, id);
-    },
-  });
-  protected readonly activeThreadId = this.threadId.asReadonly();
-  // Ignore responses from the thread that was open before navigation.
-  private generation = 0;
-  private previous?: Operation;
-  private readonly destroy = inject(DestroyRef);
+  // Each app supplies its own result template while the chat journey stays the same.
+  protected readonly resultRenderer =
+    contentChild<TemplateRef<ResultContext>>('resultRenderer');
 
-  constructor() {
-    injectChannelEffect(this.stream, ['custom'], {
-      onEvent: (event) => {
-        const value = progressEvent.safeParse(event.params.data);
-        if (this.busy() && value.success)
-          this.status.set(value.data.payload.status);
-      },
-    });
-    this.destroy.onDestroy(() => {
-      this.generation += 1;
-    });
+  ngOnInit(): void {
+    this.chat.initialize(this.format());
   }
 
-  ngOnInit() {
-    void this.loadThreads();
-    const params = new URL(window.location.href).searchParams;
-    // A shared link takes precedence over the last chat opened in this renderer.
-    const saved = params.has(threadIdParam)
-      ? params.get(threadIdParam)
-      : localStorage.getItem(this.storageKey);
-    void this.changeThread(parseThreadId(saved), true);
+  protected openThread(id: string): void {
+    if (this.chat.openThread(id)) this.draft.set('');
   }
 
-  get storageKey() {
-    return 'shop-thread-' + this.format();
+  protected newChat(): void {
+    if (this.chat.busy()) return;
+    this.draft.set('');
+    this.chat.newChat();
   }
 
-  protected openThread(id: string) {
-    if (!this.busy()) void this.changeThread(id);
+  protected restoreThreadFromUrl(): void {
+    if (this.chat.restoreFromUrl()) this.draft.set('');
   }
 
-  protected restoreThreadFromUrl() {
-    // Let the browser select the chat. Late run results are ignored by reset().
-    const param = new URL(window.location.href).searchParams.get(threadIdParam);
-    void this.changeThread(parseThreadId(param), true);
-  }
-
-  protected newChat() {
-    // The SDK creates the thread when Asha sends her first message.
-    if (!this.busy()) this.selectThread(null);
-  }
-
-  private async changeThread(id: string | null, replace = false) {
-    if (id === this.threadId()) {
-      this.writeThreadUrl(id, replace);
-      return;
-    }
-    this.selectThread(id, replace);
-    if (id && (await this.restore(id)) === null && id === this.threadId()) {
-      this.selectThread(null, true);
-      void this.loadThreads();
-      this.error.set('That conversation is no longer available.');
-    }
-  }
-
-  private selectThread(id: string | null, replace = false) {
-    this.reset();
-    this.threadId.set(id);
-    if (id) localStorage.setItem(this.storageKey, id);
-    this.writeThreadUrl(id, replace);
-  }
-
-  private writeThreadUrl(id: string | null, replace = false) {
-    const url = new URL(window.location.href);
-    if (url.searchParams.get(threadIdParam) === id) return;
-    if (id) url.searchParams.set(threadIdParam, id);
-    else url.searchParams.delete(threadIdParam);
-    if (replace) window.history.replaceState(window.history.state, '', url);
-    else window.history.pushState(window.history.state, '', url);
-  }
-
-  protected loadThreads(append = false) {
-    return this.history.load(this.stream.client.threads, append);
-  }
-
-  protected submit(event: Event) {
+  protected submit(event: Event): void {
     event.preventDefault();
     void this.ask(this.draft());
   }
 
-  protected async ask(text: string) {
-    if (!text.trim() || this.blocked()) return;
+  protected async ask(text: string): Promise<void> {
+    const prompt = text.trim();
+    if (!prompt || this.chat.blocked()) return;
     this.draft.set('');
-    await this.start({
+    await this.chat.runOperation({
       request: {
         renderer: this.format(),
         requestId: crypto.randomUUID(),
-        turn: { kind: 'text', text: text.trim() },
+        turn: { kind: 'text', text: prompt },
       },
-      outgoing: text.trim(),
+      outgoing: prompt,
     });
   }
 
-  readonly requestCategory = (value: unknown) => {
+  readonly requestCategory = (value: unknown): void => {
     const parsed = categoryAction.safeParse(value);
-    if (!parsed.success || this.blocked()) return;
-    void this.start({
+    if (!parsed.success || this.chat.blocked()) return;
+    void this.chat.runOperation({
       request: {
         renderer: this.format(),
         requestId: crypto.randomUUID(),
@@ -309,186 +226,11 @@ export class ShopChat implements OnInit {
     });
   };
 
-  protected decide(decision: Decision) {
-    if (!this.busy() && this.approval()?.approvalId === decision.approvalId)
-      void this.start({ decision });
-  }
-
-  protected async retry() {
-    if (this.busy()) return;
-    const id = this.threadId();
-    const previous = this.previous;
-    if (id) {
-      const result = await this.restore(id);
-      if (result === undefined || id !== this.threadId()) return;
-      if (result === null) {
-        if (previous) await this.start(previous);
-        return;
-      }
-      if (!previous || result.status === 'busy') return;
-      if (
-        'decision' in previous &&
-        this.approval()?.approvalId !== previous.decision.approvalId
-      )
-        return;
-      if (
-        'request' in previous &&
-        result.status !== 'error' &&
-        result.request?.requestId === previous.request.requestId
-      )
-        return;
-    }
-    if (previous) await this.start(previous);
-  }
-
-  private reset() {
-    this.generation += 1;
-    this.threadId.set(null);
-    this.history.clearActive();
-    this.previous = undefined;
-    localStorage.removeItem(this.storageKey);
-    this.state.set(null);
-    this.error.set('');
-    this.status.set('');
-    this.canRetry.set(false);
-    this.busy.set(false);
-    this.outgoing.set('');
-    this.request.set(null);
-    this.draft.set('');
-  }
-
-  private async load(id: string, token: number) {
-    const threads = this.stream.client.threads;
-    const [thread, checkpoint] = await Promise.all([
-      threads.get(id),
-      threads.getState(id),
-    ]);
-    const result = readThread(checkpoint, this.format(), id, thread.status);
-    if (token === this.generation) {
-      this.state.set(result);
-      const prompt = result.messages.find(({ role }) => role === 'user')?.text;
-      const visiblePrompt =
-        thread.metadata?.['sidebar_hidden'] === true ? undefined : prompt;
-      this.history.setActive(id, thread.updated_at, visiblePrompt);
-      if (result.messages.at(-1)?.role === 'user') this.outgoing.set('');
-    }
-    return result;
-  }
-
-  private async restore(id: string): Promise<ShopThread | null | undefined> {
-    const token = this.generation;
-    this.busy.set(true);
-    this.error.set('');
-    this.canRetry.set(false);
-    try {
-      const loaded = await this.settle(await this.load(id, token), token);
-      if (token !== this.generation) return;
-      this.request.set(loaded.request ?? null);
-      this.writeThreadUrl(id, true);
-      return loaded;
-    } catch (error) {
-      if (token !== this.generation) return;
-      if (error instanceof Error && 'status' in error && error.status === 404) {
-        // The SDK can assign a thread ID before Skein accepts the first turn.
-        this.state.set(null);
-        this.request.set(null);
-        return null;
-      }
-      this.error.set(errorText(error));
-      this.canRetry.set(true);
-      return undefined;
-    } finally {
-      if (token === this.generation) {
-        this.busy.set(false);
-        this.status.set('');
-      }
-    }
-  }
-
-  private async start(operation: Operation) {
-    const token = this.generation;
-    const interruptId = this.state()?.interruptId;
-    this.previous = operation;
-    this.busy.set(true);
-    this.error.set('');
-    this.canRetry.set(false);
-    this.outgoing.set('request' in operation ? operation.outgoing : '');
-    this.status.set('Queueing the request…');
-    this.request.set(
-      'request' in operation ? operation.request : operation.decision,
-    );
-    try {
-      if ('request' in operation) {
-        // Pin every turn, including a card click, to the selected conversation.
-        await this.stream.submit(
-          { request: operation.request },
-          { threadId: this.threadId() },
-        );
-      } else {
-        // The approval ID identifies the proposal. Skein resumes by its separate interrupt ID.
-        if (!interruptId || this.stream.threadId() !== this.threadId())
-          throw new Error('Retry to reconnect to the pending approval.');
-        await this.stream.respond(operation.decision, { interruptId });
-      }
-      if (token !== this.generation) return;
-      const id = this.threadId();
-      if (this.stream.error()) throw this.stream.error();
-      if (!id) throw new Error('Could not open a shop chat.');
-      this.writeThreadUrl(id);
-      const result = await this.settle(
-        await this.load(id, token),
-        token,
-        operation,
-        interruptId,
-      );
-      if (token !== this.generation) return;
-      void this.loadThreads();
-      if (result.status === 'error')
-        throw new Error(
-          'The agent run failed. Check the backend log and retry.',
-        );
-    } catch (error) {
-      if (token === this.generation) {
-        this.error.set(errorText(error));
-        this.canRetry.set(true);
-      }
-    } finally {
-      if (token === this.generation) {
-        this.busy.set(false);
-        this.outgoing.set('');
-        this.status.set('');
-      }
-    }
-  }
-
-  private async settle(
-    initial: ShopThread,
-    token: number,
-    operation?: Operation,
-    interruptId?: string | null,
-  ) {
-    // A queued run can be accepted before its checkpoint reflects this action.
-    let current = initial;
-    for (
-      let attempt = 0;
-      attempt < 100 && token === this.generation;
-      attempt += 1
-    ) {
-      const observed =
-        !operation ||
-        ('request' in operation
-          ? current.request?.requestId === operation.request.requestId
-          : current.interruptId !== interruptId &&
-            (current.status !== 'interrupted' || current.interruptId !== null));
-      if (current.status === 'error' || (observed && current.status !== 'busy'))
-        return current;
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      if (token !== this.generation) return current;
-      current = await this.load(initial.id, token);
-    }
-    if (token !== this.generation) return current;
-    throw new Error(
-      'This run is taking longer than expected. Retry to reconnect.',
-    );
+  protected decide(decision: Decision): void {
+    if (
+      !this.chat.busy() &&
+      this.chat.approval()?.approvalId === decision.approvalId
+    )
+      void this.chat.runOperation({ decision });
   }
 }

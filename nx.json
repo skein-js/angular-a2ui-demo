@@ -10,7 +10,8 @@
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
       "{workspaceRoot}/libs/**/*",
-      "{workspaceRoot}/langgraph.json"
+      "{workspaceRoot}/langgraph.json",
+      "{workspaceRoot}/.postcssrc.json"
     ]
   },
   "analytics": false,

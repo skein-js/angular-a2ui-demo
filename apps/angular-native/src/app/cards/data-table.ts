@@ -38,44 +38,25 @@ function formatCell(column: string, value: ReportRow[string] | undefined) {
   selector: 'shop-data-table',
   imports: [FlexRender],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `
-    .table-scroll {
-      overflow: auto;
-    }
-    table {
-      border-collapse: collapse;
-      width: 100%;
-      text-align: left;
-      font-size: 0.9rem;
-    }
-    td,
-    th {
-      padding: 0.48rem 0.5rem;
-      border-bottom: 1px solid var(--line);
-      white-space: nowrap;
-    }
-    th {
-      text-transform: capitalize;
-      background: #f7f1fa;
-      color: #624180;
-    }
-  `,
   template: `
-    <section class="result-card">
+    <section class="min-w-0 p-4 [&_li]:my-[0.15rem]">
       <h3>{{ data().title }}</h3>
       @if (data().rows.length) {
         <div
-          class="table-scroll"
+          class="overflow-auto"
           tabindex="0"
           role="region"
           [attr.aria-label]="data().title"
         >
-          <table>
+          <table class="w-full border-collapse text-left text-[0.9rem]">
             <thead>
               @for (group of table.getHeaderGroups(); track group.id) {
                 <tr>
                   @for (header of group.headers; track header.id) {
-                    <th scope="col">
+                    <th
+                      class="border-b border-line bg-table-heading px-2 py-[0.48rem] text-table-ink capitalize whitespace-nowrap"
+                      scope="col"
+                    >
                       <ng-container *flexRenderHeader="header; let label">{{
                         label
                       }}</ng-container>
@@ -88,7 +69,9 @@ function formatCell(column: string, value: ReportRow[string] | undefined) {
               @for (row of table.getRowModel().rows; track row.id) {
                 <tr>
                   @for (cell of row.getAllCells(); track cell.id) {
-                    <td>
+                    <td
+                      class="border-b border-line px-2 py-[0.48rem] whitespace-nowrap"
+                    >
                       <ng-container *flexRenderCell="cell; let value">{{
                         value
                       }}</ng-container>

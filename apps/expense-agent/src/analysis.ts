@@ -1,18 +1,35 @@
-import { breakdown, type Breakdown } from '../../../libs/contracts/src/shop.js';
+import { z } from 'zod';
+import {
+  breakdown,
+  category,
+  type Breakdown,
+} from '../../../libs/contracts/src/shop.js';
 import { readRows } from './database.js';
 
+const expenseTotals = z.array(
+  z.object({ category, amount: z.int().nonnegative() }),
+);
+
+/** Read the ordered database totals, then calculate shares without further I/O. */
 export async function monthlyExpenses(month: string): Promise<Breakdown> {
   const rows = await readRows(
     "SELECT category, sum(amount)::int AS amount FROM shop.expenses WHERE date_trunc('month', expense_date) = $1::date GROUP BY category ORDER BY amount DESC",
     [month + '-01'],
   );
-  const total = rows.reduce((sum, row) => sum + Number(row.amount), 0);
+  return calculateBreakdown(month, expenseTotals.parse(rows));
+}
+
+function calculateBreakdown(
+  month: string,
+  rows: z.infer<typeof expenseTotals>,
+): Breakdown {
+  const total = rows.reduce((sum, row) => sum + row.amount, 0);
   return breakdown.parse({
     month,
     total,
     categories: rows.map((row) => ({
       ...row,
-      share: total ? Number(row.amount) / total : 0,
+      share: total ? row.amount / total : 0,
     })),
   });
 }

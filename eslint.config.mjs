@@ -10,6 +10,10 @@ const eslintConfig = [
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     rules: {
+      'max-lines': [
+        'error',
+        { max: 300, skipBlankLines: true, skipComments: true },
+      ],
       '@nx/enforce-module-boundaries': [
         'error',
         {

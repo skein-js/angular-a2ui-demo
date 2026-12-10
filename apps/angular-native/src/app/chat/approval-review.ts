@@ -11,13 +11,13 @@ import type { Decision } from '../../../../../libs/contracts/src/shop';
   selector: 'shop-approval-review',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="decision-actions">
+    <div class="flex flex-wrap gap-[0.55rem] p-4">
       <button type="button" [disabled]="busy()" (click)="decide('approve')">
         {{ retrying() ? 'Retry save' : 'Approve' }}
       </button>
       @if (!retrying()) {
         <button
-          class="secondary"
+          class="border-line bg-white text-accent"
           type="button"
           [disabled]="busy()"
           (click)="toggleRevision()"
@@ -25,7 +25,7 @@ import type { Decision } from '../../../../../libs/contracts/src/shop';
           Request changes
         </button>
         <button
-          class="secondary"
+          class="border-line bg-white text-accent"
           type="button"
           [disabled]="busy()"
           (click)="decide('reject')"
@@ -35,7 +35,10 @@ import type { Decision } from '../../../../../libs/contracts/src/shop';
       }
     </div>
     @if (revising() && !retrying()) {
-      <form class="composer revise" (submit)="revise($event)">
+      <form
+        class="flex flex-wrap gap-[0.55rem] px-4 pb-4 revise"
+        (submit)="revise($event)"
+      >
         <label class="sr-only" for="change-note">What should change?</label>
         <input
           id="change-note"

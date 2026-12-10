@@ -4,24 +4,12 @@ import type { ApprovalView } from '../../../../../libs/contracts/src/shop';
 @Component({
   selector: 'shop-approval-summary',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `
-    .approval {
-      background: #fff8eb;
-      border-bottom: 1px solid #f2dfb4;
-    }
-    .approval .eyebrow {
-      margin-bottom: 0.4rem;
-      color: #83550a;
-    }
-    .approval ul {
-      padding-left: 1.2rem;
-      margin: 0.55rem 0;
-    }
-  `,
   template: `
-    <section class="result-card approval">
+    <section
+      class="min-w-0 p-4 [&_li]:my-[0.15rem] border-b border-approval-line bg-approval"
+    >
       <h3>{{ data().title }}</h3>
-      <ul>
+      <ul class="my-[0.55rem] list-disc pl-[1.2rem]">
         @for (line of data().details; track $index) {
           <li>{{ line }}</li>
         }

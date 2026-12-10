@@ -22,20 +22,30 @@ export interface ResultContext {
   selector: 'shop-messages',
   imports: [NgTemplateOutlet, ApprovalReview],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'messages', role: 'log', 'aria-label': 'Conversation' },
+  host: {
+    class:
+      'grid min-h-56 max-h-[min(65dvh,630px)] content-start gap-3 overflow-auto p-4 workspace:min-h-0 workspace:max-h-none workspace:flex-1 max-[850px]:min-h-[150px]',
+    role: 'log',
+    'aria-label': 'Conversation',
+  },
   template: `
     @for (message of messages(); track message.id ?? $index) {
-      <article class="bubble" [class.user]="message.role === 'user'">
+      <article
+        class="max-w-[94%] rounded-[11px] bg-bubble px-[0.85rem] py-[0.6rem] wrap-anywhere data-[role=user]:justify-self-end data-[role=user]:bg-wash [&:has(.inline-result)]:w-full [&:has(.inline-result)]:max-w-full [&_strong]:text-[0.75rem] [&_strong]:text-bubble-ink [&_p]:whitespace-pre-wrap"
+        [attr.data-role]="message.role"
+      >
         <strong>{{ message.role === 'user' ? 'Asha' : 'Assistant' }}</strong>
         <p>{{ message.text }}</p>
         @if (message.attachment; as reply) {
           <div
-            class="inline-result"
+            class="inline-result @container mt-3 overflow-hidden rounded-xl border border-line bg-white"
             [attr.id]="reply.id === pendingReplyId() ? 'pending-review' : null"
           >
             @if (reply.view?.kind === 'approval') {
               @let pending = reply.id === pendingReplyId();
-              <p class="eyebrow review-label">
+              <p
+                class="m-0 text-[0.78rem] font-[750] tracking-[0.04em] text-accent bg-approval px-4 pt-[0.65rem]"
+              >
                 {{
                   pending
                     ? retryApproval()
@@ -68,10 +78,15 @@ export interface ResultContext {
         }
       </article>
     } @empty {
-      <p class="empty">Ask about spending, stock, or orders.</p>
+      <p class="text-[0.88rem] text-muted">
+        Ask about spending, stock, or orders.
+      </p>
     }
     @if (outgoing(); as text) {
-      <article class="bubble user">
+      <article
+        class="max-w-[94%] rounded-[11px] bg-bubble px-[0.85rem] py-[0.6rem] wrap-anywhere data-[role=user]:justify-self-end data-[role=user]:bg-wash [&:has(.inline-result)]:w-full [&:has(.inline-result)]:max-w-full [&_strong]:text-[0.75rem] [&_strong]:text-bubble-ink [&_p]:whitespace-pre-wrap"
+        data-role="user"
+      >
         <strong>Asha</strong>
         <p>{{ text }}</p>
       </article>

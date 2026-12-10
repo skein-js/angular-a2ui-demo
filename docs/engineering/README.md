@@ -1,14 +1,26 @@
 # Engineering handbook
 
+For an explained code walkthrough, read [Follow one request](learning-path.md), then the app-specific guides linked from the root README.
+
 ## Workspace
 
 - `apps/expense-agent` owns the LangGraph graph, tools, database writes, and structured replies. Skein hosts the graph and serves the Agent Protocol.
 - Each Angular app owns its components, services, directives, and catalog under `src/app`. Its `chat/` folder contains the shell, history service, and shortcut prompts, and its `cards/` folder contains the result views. Each app can be read and edited on its own. `libs/contracts` owns the Zod contracts. `libs/chat-ui` contains the plain Skein transport helpers and theme stylesheet.
-- Use Nx targets from the workspace root. Angular uses Rspack and strict template checks. Components use standalone OnPush and one TypeScript file per component, with the template and component-specific styles inline. [The shared theme](../../libs/chat-ui/src/theme.css) owns the colors and shell layout.
+- Use Nx targets from the workspace root. Angular uses Rspack and strict template checks. Components use standalone OnPush and one TypeScript file per component, with the template inline. Prefer Tailwind v4 utilities for layout and component styling; use inline styles only when they improve clarity. [The shared theme](../../libs/chat-ui/src/theme.css) owns semantic color tokens, base controls and the tall-desktop `workspace:` variant. Each app imports Tailwind with its own source directory, and the root `.postcssrc.json` configures the Rspack PostCSS pipeline.
 
 The native app provides `NativeUi` once per app instance. The shared Zod union validates each native reply’s component name and matching inputs before the service looks it up in the catalog. The graph includes that union as JSON Schema in Gemini’s system instructions. Shop tools supply the displayed values. The [native chart](../../apps/angular-native/src/app/cards/expense-chart.ts) owns its category selection and output. The outlet host publishes that output through `NativeUi`. The private `BehaviorSubject` starts at `null`. Each `events$` subscription skips the cached value so a new listener cannot repeat an earlier action. The root component forwards fresh events to chat.
 
 JSON Render uses a catalog for input schemas, a registry for Angular adapters, and a spec for layout and event bindings. A2UI uses `createSurface`, `updateComponents`, and `updateDataModel` with the same surface ID before routing validated actions back to chat. JSON Render binds separate category buttons alongside its read-only chart. The A2UI surface owns category selection and dispatches its own action. Each renderer displays the same reply data with its app-local cards. [TanStack Table](https://tanstack.com/table/latest/docs/framework/angular/quick-start) builds rows and columns from a tool response. [Chart.js](https://www.chartjs.org/docs/latest/charts/doughnut.html) draws the expense breakdown, and Angular renders the category controls.
+
+## Readability and teaching
+
+Keep files focused on one concept and functions named for their job. Authored TypeScript files should stay below 300 nonblank, noncomment lines; inline templates count. Put deterministic rules in pure functions and validate external values with Zod before using them. Infer contract types from schemas and narrow discriminated unions instead of casting.
+
+Comments should explain intent, lifecycle timing, trust boundaries and recovery decisions. Keep the three renderer READMEs aligned in structure and explain renderer-specific differences there. The shared learning path owns the end-to-end graph explanation.
+
+`graph.ts` is the workflow's entry point. `workflow/` contains the node functions, saved state and reply presentation. `changes/` groups each shop operation's review and write code; `approval.ts` owns the transaction and receipt recovery. Keep existing graph node names and checkpoint fields compatible when refactoring.
+
+Each app's `ChatSession` coordinates conversation state, `ChatConnection` owns SDK I/O, and `ThreadLocation` owns URL/local-storage selection. Their app-local ownership keeps each example understandable on its own. Shared checkpoint parsing and retry/polling rules live in `libs/chat-ui`; avoid duplicating those transport semantics.
 
 ## Runtime and data
 

@@ -1,1 +1,2 @@
+@import 'tailwindcss' source('./app');
 @import '../../../libs/chat-ui/src/theme.css';

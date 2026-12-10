@@ -14,14 +14,7 @@ Chart.register(DoughnutController, ArcElement);
 @Component({
   selector: 'shop-expense-donut',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { 'aria-hidden': 'true' },
-  styles: `
-    :host {
-      display: block;
-      position: absolute;
-      inset: 0;
-    }
-  `,
+  host: { 'aria-hidden': 'true', class: 'absolute inset-0 block' },
   template: '<canvas #donut></canvas>',
 })
 export class ExpenseDonut {

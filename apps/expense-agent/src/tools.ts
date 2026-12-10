@@ -10,6 +10,7 @@ const lookup = z.string().trim().min(1).max(80);
 const monthly = z.object({ month });
 const search = z.object({ text: lookup });
 const sku = z.object({ sku: lookup });
+// Gemini receives a flat object schema; proposal.parse enforces each kind's required fields before review.
 const writeFields = z.object({
   kind: z.enum([
     'purchase',
@@ -32,7 +33,8 @@ const writeFields = z.object({
   expenseId: lookup.nullable().optional(),
 });
 
-function rows<T extends z.ZodType>(
+/** A named SQL read becomes a LangChain tool with a Zod input contract and tabular output. */
+function createTableTool<T extends z.ZodType>(
   name: keyof typeof statements,
   description: string,
   schema: T,
@@ -61,67 +63,72 @@ export const readTools = [
       schema: monthly,
     },
   ),
-  rows(
+  createTableTool(
     'compare_sales',
     'Compare October and November sales and gross profit',
     empty,
     () => [],
   ),
-  rows(
+  createTableTool(
     'top_products',
     'List the top products for a month by revenue',
     monthly,
-    (x) => [x.month + '-01'],
+    (input) => [input.month + '-01'],
   ),
-  rows(
+  createTableTool(
     'find_products',
     'Look up a product’s price, gross margin and available stock by SKU or name',
     search,
-    (x) => ['%' + x.text + '%'],
+    (input) => ['%' + input.text + '%'],
   ),
-  rows(
+  createTableTool(
     'expense_details',
     'Show individual expense transactions for one category and month',
     z.object({ month, category }),
-    (x) => [x.month + '-01', x.category],
+    (input) => [input.month + '-01', input.category],
   ),
-  rows(
+  createTableTool(
     'budget_comparison',
     'Compare expenses with budgets for a month',
     monthly,
-    (x) => [x.month + '-01'],
+    (input) => [input.month + '-01'],
   ),
-  rows(
+  createTableTool(
     'invoices_due',
     'List unpaid supplier invoices, balances and due dates',
     empty,
     () => [],
   ),
-  rows(
+  createTableTool(
     'low_stock',
     'List products with availability below their reorder threshold',
     empty,
     () => [],
   ),
-  rows(
+  createTableTool(
     'supplier_offers',
     'Compare supplier prices, minimum quantities and lead times for a SKU',
     sku,
-    (x) => [x.sku],
+    (input) => [input.sku],
   ),
-  rows(
+  createTableTool(
     'customer_orders',
     'Find customer orders by order ID or customer label',
     search,
-    (x) => ['%' + x.text + '%'],
+    (input) => ['%' + input.text + '%'],
   ),
-  rows(
+  createTableTool(
     'purchase_orders',
     'Find purchase orders by order ID or SKU',
     search,
-    (x) => ['%' + x.text + '%'],
+    (input) => ['%' + input.text + '%'],
   ),
-  rows('customers', 'List synthetic customers and their IDs', empty, () => []),
+  createTableTool(
+    'customers',
+    'List synthetic customers and their IDs',
+    empty,
+    () => [],
+  ),
   tool(
     async (input) => ({
       kind: 'table',

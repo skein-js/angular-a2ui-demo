@@ -9,6 +9,7 @@ const notes = z.string().trim().min(1).max(1200);
 const amount = z.int().min(1).max(1_000_000);
 const quantity = z.int().min(1).max(500);
 
+// The kind field narrows the union: a purchase needs quantity, while a price change needs price.
 export const proposal = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('purchase'),
@@ -28,6 +29,7 @@ export const proposal = z.discriminatedUnion('kind', [
     expenseId: key.nullable(),
   }),
 ]);
+// z.infer keeps TypeScript and runtime validation on the same source of truth.
 export type Proposal = z.infer<typeof proposal>;
 export const decision = z.discriminatedUnion('decision', [
   z.object({ decision: z.literal('approve'), approvalId: z.uuid() }),
@@ -53,6 +55,7 @@ export const chatRequest = z.object({
     z.object({ kind: z.literal('category'), detail: categoryAction }),
   ]),
 });
+export type ChatRequest = z.infer<typeof chatRequest>;
 const cell = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 export const table = z.object({
   title: z.string(),
@@ -72,6 +75,7 @@ export const approval = z.object({
   title: z.string(),
   details: z.array(z.string()),
 });
+// Each allowed component name is paired with exactly the inputs that component accepts.
 export const nativeReply = z.discriminatedUnion('component', [
   z.strictObject({
     component: z.literal('ExpenseChart'),

@@ -16,10 +16,15 @@ import { shopShortcuts } from './shop-shortcuts';
   selector: 'shop-rail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="rail-card" aria-label="Shop snapshot">
+    <section
+      class="rounded-[14px] border border-line bg-white p-[0.95rem] [&_p]:mt-[0.45rem] [&_p]:text-[0.88rem] [&_p]:text-muted"
+      aria-label="Shop snapshot"
+    >
       <h2>Shop snapshot</h2>
       @if (snapshot(); as result) {
-        <dl class="metrics">
+        <dl
+          class="mt-[0.7rem] grid gap-[0.65rem] [&>div]:border-t [&>div]:border-line [&>div]:pt-[0.65rem] [&_dt]:text-[0.8rem] [&_dt]:text-muted [&_dd]:m-0 [&_dd]:text-[1.22rem] [&_dd]:font-[750] [&_small]:text-[0.78rem] [&_small]:text-accent"
+        >
           <div>
             <dt>
               {{ result.month === '2026-11' ? 'November' : 'October' }} expenses
@@ -39,7 +44,10 @@ import { shopShortcuts } from './shop-shortcuts';
         <p>Ask about spending to see the figures here.</p>
       }
     </section>
-    <section class="rail-card" aria-label="Quick actions">
+    <section
+      class="rounded-[14px] border border-line bg-white p-[0.95rem] [&_p]:mt-[0.45rem] [&_p]:text-[0.88rem] [&_p]:text-muted"
+      aria-label="Quick actions"
+    >
       <h2>Quick actions</h2>
       @if (waiting()) {
         <p>
@@ -47,10 +55,10 @@ import { shopShortcuts } from './shop-shortcuts';
           this chat.
         </p>
       }
-      <div class="shortcuts">
+      <div class="mt-[0.65rem] grid gap-[0.45rem] [&_button]:text-left">
         @for (shortcut of shortcuts; track shortcut[0]) {
           <button
-            class="secondary"
+            class="border-line bg-white text-accent"
             type="button"
             [disabled]="disabled()"
             (click)="chosen.emit(shortcut[1])"

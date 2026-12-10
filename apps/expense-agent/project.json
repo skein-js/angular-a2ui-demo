@@ -16,7 +16,9 @@
     "typecheck": {
       "command": "tsc --noEmit -p apps/expense-agent/tsconfig.json"
     },
-    "lint": { "command": "eslint apps/expense-agent libs/contracts" },
+    "lint": {
+      "command": "eslint apps/expense-agent libs/contracts libs/chat-ui"
+    },
     "test": { "command": "vitest run apps/expense-agent/tests/unit" },
     "test-integration": {
       "cache": false,

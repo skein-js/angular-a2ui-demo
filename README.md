@@ -40,6 +40,16 @@ All three apps list the same saved shop conversations. Pick an existing thread t
 
 ## Read the code
 
+For teaching, start with [Follow one request through the code](docs/engineering/learning-path.md). It traces a read, an approval and a retry, then explains LangGraph state, Zod validation and the different identifiers.
+
+Each renderer has a matching guide with a source reading order and its own rendering/action walkthrough:
+
+- [Native Angular](apps/angular-native/README.md): an allowlisted component and Angular inputs/outputs.
+- [JSON Render](apps/angular-json-render/README.md): a catalog, registry and declarative layout specification.
+- [A2UI](apps/angular-a2ui/README.md): surface lifecycle, component messages and a separate data model.
+
+All three use Tailwind v4 utilities with shared theme tokens. Components remain single TypeScript files with inline templates.
+
 Start in the renderer’s own app. Each app has a `chat/` folder for its chat shell and history service and a `cards/` folder for its results. Each component has its own TypeScript file. The apps share the [reply contracts](libs/contracts/src) and [Skein transport helpers](libs/chat-ui/src/shop-stream.ts).
 
 | Start here                                                                                                                                                                               | Follow this example                                                                  |
