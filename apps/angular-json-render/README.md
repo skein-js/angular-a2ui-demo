@@ -73,3 +73,7 @@ pnpm check
 Also try opening a saved thread, submitting a month filter, editing a purchase quantity, requesting a proposal revision, and using the narrow-screen Threads toggle. Use the [presenter walkthrough](../../docs/presenter.md) for the live approval/restart demonstration and the [root verification instructions](../../README.md#verify-the-workspace) for disposable database checks.
 
 Compare [Native Angular](../angular-native/README.md), [JSON Render](../angular-json-render/README.md) and [A2UI](../angular-a2ui/README.md). The app-local chat flow is intentionally aligned; focus on the different catalog, result adapter and action path.
+
+## Progressive responses
+
+Gemini argument streaming is enabled by default. A short explanation and validated components appear as document fragments arrive. Forms wait for their complete action contract, and preview controls stay disabled until the saved reply arrives. The shared provider adapter handles both JSON-string and nested-object document fragments; it never executes incomplete tool arguments. See the [streaming walkthrough](../../docs/engineering/learning-path.md#following-a-streaming-response).

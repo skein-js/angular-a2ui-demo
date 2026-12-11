@@ -23,7 +23,7 @@ export const renderTool = tool((input) => input, {
       .string()
       .max(60000)
       .describe(
-        'JSON document matching the schema returned by get_ui_catalog. Use exact source IDs from tool results; never include data rows.',
+        'JSON-encoded string matching the schema returned by get_ui_catalog. Start with text, then the root container, then child components in reading order. Use exact source IDs from tool results; never include data rows.',
       ),
   }),
 });
@@ -61,25 +61,17 @@ export async function callComposer(
     return finishReply(
       'I couldn’t finish that request. Try asking for one report or form.',
     );
-  getWriter()?.({ status: 'Composing the ' + renderer + ' response' });
-  const chunks = await createModel()
-    .bindTools([
-      ...readTools,
-      proposeTool,
-      createCatalogTool(renderer),
-      renderTool,
-    ])
-    .stream([instructions(renderer), ...state.messages]);
+  const write = getWriter();
+  write?.({ status: 'Composing the ' + renderer + ' response' });
   let answer: AIMessageChunk | undefined;
   let previousPreview: Reply | null = null;
   let previousPreviewKey = '';
   // One surface per model response; token chunks must not remount the renderer.
   const previewId = randomUUID();
-  getWriter()?.({ preview: null });
-  for await (const chunk of chunks) {
-    answer = answer ? answer.concat(chunk) : chunk;
+  write?.({ preview: null });
+  function publishPreview(message: AIMessageChunk) {
     const preview = streamPreview(
-      answer,
+      message,
       renderer,
       state.trace,
       previousPreview,
@@ -90,8 +82,28 @@ export async function callComposer(
     if (preview && previewKey !== previousPreviewKey) {
       previousPreview = preview;
       previousPreviewKey = previewKey;
-      getWriter()?.({ preview: { ...preview, id: previewId } });
+      write?.({ preview: { ...preview, id: previewId } });
     }
+  }
+  const chunks = await createModel((document) => {
+    // Raw Gemini fragments are previews only; execution still waits for a complete tool call.
+    publishPreview(
+      new AIMessageChunk({
+        content: '',
+        tool_calls: [{ name: 'render_ui', args: { document }, id: previewId }],
+      }),
+    );
+  })
+    .bindTools([
+      ...readTools,
+      proposeTool,
+      createCatalogTool(renderer),
+      renderTool,
+    ])
+    .stream([instructions(renderer), ...state.messages]);
+  for await (const chunk of chunks) {
+    answer = answer ? answer.concat(chunk) : chunk;
+    publishPreview(answer);
   }
   if (!answer) throw new Error('The model returned an empty stream.');
   if (answer.tool_calls?.length)

@@ -127,7 +127,7 @@ Read these pieces in order:
 3. `composition/partial-layout.ts` reads protocol-specific nodes, visits the connected tree, and converts visible nodes back into the original protocol. Missing children wait for later chunks. Forms wait for their complete action contract. The projected tree still goes through the final validator.
 4. Each app’s `ChatConnection` validates stream events. `ChatSession` exposes previews while busy and clears them on settlement or navigation. `ShopMessages` places the preview after the outgoing prompt. A2UI updates the same surface while JSON Render receives an updated spec.
 
-A parsing gap retains the last validated visual instead of unmounting it. The final saved reply replaces the preview. The current Google adapter can buffer tool arguments, so this path supports progressive display without guaranteeing progressive delivery from Gemini.
+A parsing gap retains the last validated visual instead of unmounting it. The final saved reply replaces the preview. Both composition graphs enable argument streaming by default through `workflow/gemini-stream.ts`. That compatibility layer forwards `render_ui.document` fragments to the preview validator immediately and gives LangChain a complete function call only when Gemini finishes it. `gemini-arguments.ts` handles paths and continued values; an interrupted call fails instead of executing partial arguments. Read those two files when learning how the provider’s SSE stream becomes a validated preview.
 
 ## Following conversation controls
 
