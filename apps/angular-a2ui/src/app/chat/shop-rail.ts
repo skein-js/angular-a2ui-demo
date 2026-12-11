@@ -14,6 +14,7 @@ import { shopShortcuts } from './shop-shortcuts';
 
 @Component({
   selector: 'shop-rail',
+  host: { class: 'grid gap-4' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -56,14 +57,15 @@ import { shopShortcuts } from './shop-shortcuts';
         </p>
       }
       <div class="mt-[0.65rem] grid gap-[0.45rem] [&_button]:text-left">
-        @for (shortcut of shortcuts; track shortcut[0]) {
+        @for (shortcut of shortcuts; track shortcut.label) {
           <button
-            class="border-line bg-white text-accent"
+            class="flex items-center gap-2.5 border-line bg-white text-accent"
             type="button"
             [disabled]="disabled()"
-            (click)="chosen.emit(shortcut[1])"
+            (click)="chosen.emit(shortcut.prompt)"
           >
-            {{ shortcut[0] }}
+            <span aria-hidden="true">{{ shortcut.icon }}</span>
+            {{ shortcut.label }}
           </button>
         }
       </div>

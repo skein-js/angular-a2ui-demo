@@ -75,7 +75,7 @@ Read [graph.ts](../../apps/expense-agent/src/graph.ts) first, then [workflow/sta
 | `approval` | Pause and validate Asha's decision                   | `apply`, `model`, another pause, or end |
 | `apply`    | Commit or recover the approved change                | end or another approval pause           |
 
-`MessagesAnnotation` supplies LangGraph's message reducer, so node messages extend the conversation. The trace reducer replaces the current trace, because the inspector shows the latest turn. Other state fields are overwritten when a node supplies them. Nodes return updates instead of mutating the input state.
+`MessagesAnnotation` supplies LangGraph's message reducer, so node messages extend the conversation. The trace reducer replaces the trace when a node supplies one. Composition text follow-ups retain earlier datasets so a request such as “chart those figures” can reuse their source IDs; native turns start a fresh trace. Other state fields are overwritten when a node supplies them. Nodes return updates instead of mutating the input state.
 
 The native graph saves domain views. The composable graphs also save validated renderer layouts, actions, field definitions and tool datasets in `reply.ui`. Its existing state fields and node names are preserved so saved conversations can resume. The model loop is bounded to seven rounds. Tool failures become tool messages that the model can inspect; unavailable evidence cannot be presented as a successful chart.
 
@@ -117,3 +117,18 @@ Tailwind utilities describe layout directly in the inline templates. For example
 Start a fresh chat in each app and ask the same expense question. Compare the payloads in the inspector. In Native Angular select Stock; in the other apps ask for a category filter form and explain how its submission stays on that graph’s thread. Then draft a purchase, request a quantity revision, and explain why the revised proposal needs a new approval ID.
 
 Run `pnpm check` after code changes. Use the [disposable database instructions](../../README.md#verify-the-workspace) for integration tests and the [presenter walkthrough](../presenter.md) for the live demo.
+
+## Following a streaming response
+
+Read these pieces in order:
+
+1. `composition/model.ts` accumulates model chunks and keeps one preview ID for the model response. It publishes a custom Skein event only when public text or validated UI changes.
+2. `composition/stream-preview.ts` decodes the `render_ui` arguments, validates the document, and falls back to a partial tree. Other tool arguments never become assistant response text.
+3. `composition/partial-layout.ts` reads protocol-specific nodes, visits the connected tree, and converts visible nodes back into the original protocol. Missing children wait for later chunks. Forms wait for their complete action contract. The projected tree still goes through the final validator.
+4. Each app’s `ChatConnection` validates stream events. `ChatSession` exposes previews while busy and clears them on settlement or navigation. `ShopMessages` places the preview after the outgoing prompt. A2UI updates the same surface while JSON Render receives an updated spec.
+
+A parsing gap retains the last validated visual instead of unmounting it. The final saved reply replaces the preview. The current Google adapter can buffer tool arguments, so this path supports progressive display without guaranteeing progressive delivery from Gemini.
+
+## Following conversation controls
+
+`ShopChat` coordinates the screen. `ShopComposer` owns the Signal Forms input and emits a prompt; it does not call the backend. `ShopThreads` displays the list. Each `ThreadActions` owns its CDK menu, rename Signal Form, and delete confirmation. `ThreadHistory` performs SDK mutations and owns loading/error state. These components stay app-local so the three renderer examples remain independently readable. The composer and sidebar load through Angular defer to preserve the initial bundle budgets.

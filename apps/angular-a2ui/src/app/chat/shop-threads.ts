@@ -1,3 +1,4 @@
+import { ThreadActions } from './thread-actions';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -11,7 +12,7 @@ import type { ThreadSummary } from './thread-history';
 
 @Component({
   selector: 'shop-threads',
-  imports: [DatePipe],
+  imports: [DatePipe, ThreadActions],
   host: {
     class:
       'block min-w-0 min-h-0 border-e border-line bg-sidebar max-[640px]:border-e-0 max-[640px]:border-b',
@@ -52,9 +53,9 @@ import type { ThreadSummary } from './thread-history';
       >
         <ul class="m-0 grid list-none gap-1 p-0">
           @for (thread of threads(); track thread.id) {
-            <li class="min-w-0">
+            <li class="relative min-w-0">
               <button
-                class="block w-full min-w-0 border-transparent bg-transparent px-[0.65rem] py-[0.55rem] text-start text-[0.88rem] font-[550] text-ink hover:bg-sidebar-hover aria-current:border-selected-line aria-current:bg-wash aria-current:font-[750] aria-current:text-accent aria-disabled:cursor-default aria-disabled:opacity-65"
+                class="block w-full min-w-0 pr-10 border-transparent bg-transparent px-[0.65rem] py-[0.55rem] text-start text-[0.88rem] font-[550] text-ink hover:bg-sidebar-hover aria-current:border-selected-line aria-current:bg-wash aria-current:font-[750] aria-current:text-accent aria-disabled:cursor-default aria-disabled:opacity-65"
                 type="button"
                 [attr.aria-current]="thread.id === activeId() ? 'true' : null"
                 [attr.aria-disabled]="busy()"
@@ -68,9 +69,20 @@ import type { ThreadSummary } from './thread-history';
                   thread.updatedAt | date: 'MMM d, h:mm a'
                 }}</span>
               </button>
+              <shop-thread-actions
+                [thread]="thread"
+                [busy]="busy()"
+                (renamed)="renamed.emit($event)"
+                (deleted)="deleted.emit($event)"
+              />
             </li>
           }
         </ul>
+        @if (managementError()) {
+          <p class="text-sm text-error p-2" role="alert">
+            {{ managementError() }}
+          </p>
+        }
         @if (unavailable()) {
           <p class="text-[0.88rem] text-muted px-1 py-[0.15rem]" role="status">
             Couldn’t load threads.
@@ -106,6 +118,9 @@ import type { ThreadSummary } from './thread-history';
   `,
 })
 export class ShopThreads {
+  readonly managementError = input('');
+  readonly renamed = output<{ id: string; title: string }>();
+  readonly deleted = output<string>();
   readonly threads = input.required<readonly ThreadSummary[]>();
   readonly activeId = input<string | null>(null);
   readonly busy = input(false);

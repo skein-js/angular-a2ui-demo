@@ -88,7 +88,13 @@ export const a2uiLayout = z.strictObject({
   components: z.array(a2uiNode).min(1).max(100),
 });
 const renderFields = {
-  text: z.string().min(1).max(1200),
+  text: z
+    .string()
+    .min(1)
+    .max(1200)
+    .describe(
+      'Write this property first. A natural 1–3 sentence explanation above the visual: lead with the main finding and its significance, using tool evidence.',
+    ),
   actions: z.array(uiAction).max(12).default([]),
 };
 export const jsonRenderInput = z.strictObject({

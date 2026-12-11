@@ -76,6 +76,7 @@ export class A2uiResult implements OnDestroy {
   private readonly context = inject(CompositionContext);
   private readonly renderer = inject(A2uiRendererService);
   private mountedSurface?: string;
+  private mountedWire = '';
   constructor() {
     inject(SurfaceActions)
       .actions.pipe(takeUntilDestroyed())
@@ -91,11 +92,16 @@ export class A2uiResult implements OnDestroy {
       const reply = this.result();
       if (!reply.ui || !Array.isArray(reply.wire)) return;
       const id = this.surfaceId();
-      // A persisted composition is immutable. Busy/history changes must not reset typed form data.
-      if (id === this.mountedSurface) return;
-      this.removeSurface();
+      const wireKey = JSON.stringify(reply.wire);
+      // Preserve the surface during previews, and leave unchanged history/form state alone.
+      if (id === this.mountedSurface && wireKey === this.mountedWire) return;
+      const updating = id === this.mountedSurface;
+      if (!updating) this.removeSurface();
       try {
-        this.renderer.processMessages(reply.wire);
+        this.renderer.processMessages(
+          updating ? reply.wire.slice(1) : reply.wire,
+        );
+        this.mountedWire = wireKey;
         this.mountedSurface = id;
         this.error.set(false);
       } catch {
@@ -112,5 +118,6 @@ export class A2uiResult implements OnDestroy {
       { version: '1.0', deleteSurface: { surfaceId: this.mountedSurface } },
     ]);
     this.mountedSurface = undefined;
+    this.mountedWire = '';
   }
 }

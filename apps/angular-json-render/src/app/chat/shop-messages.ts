@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { JsonPipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,7 +21,7 @@ export interface ResultContext {
 
 @Component({
   selector: 'shop-messages',
-  imports: [NgTemplateOutlet, ApprovalReview],
+  imports: [JsonPipe, NgTemplateOutlet, ApprovalReview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:
@@ -29,6 +29,30 @@ export interface ResultContext {
     role: 'log',
     'aria-label': 'Conversation',
   },
+  // One scroll owner keeps wheel, touch and keyboard scrolling consistent.
+  styles: `
+    .response-inspector[open] {
+      display: flex;
+      flex-direction: column;
+      height: min(85dvh, 800px);
+      max-height: calc(100dvh - 2rem);
+      overflow: hidden;
+    }
+    .response-inspector form {
+      flex: none;
+    }
+    .inspector-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+    }
+    .inspector-body pre {
+      max-height: none;
+      overflow: visible;
+    }
+  `,
   template: `
     @for (message of messages(); track message.id ?? $index) {
       <article
@@ -36,6 +60,47 @@ export interface ResultContext {
         [attr.data-role]="message.role"
       >
         <strong>{{ message.role === 'user' ? 'Asha' : 'Assistant' }}</strong>
+        @if (message.role === 'assistant') {
+          <button
+            type="button"
+            class="ml-3 border-line bg-white text-accent text-xs"
+            (click)="inspection.showModal()"
+            aria-haspopup="dialog"
+          >
+            ⌕ Inspect
+          </button>
+          <dialog
+            #inspection
+            class="response-inspector m-auto w-[min(90vw,850px)] rounded-xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-black/40"
+            aria-label="Inspect assistant response"
+          >
+            <form
+              method="dialog"
+              class="flex items-center justify-between gap-4"
+            >
+              <h2>Inspect response</h2>
+              <button type="submit" autofocus>Close</button>
+            </form>
+            <div
+              class="inspector-body"
+              tabindex="0"
+              role="region"
+              aria-label="Response details"
+            >
+              <h3 class="mt-4">Response</h3>
+              <p>{{ message.text }}</p>
+              @if (message.attachment; as saved) {
+                <h3 class="mt-4">Saved data and actions</h3>
+                <pre class="text-xs">{{ saved.ui ?? saved.view | json }}</pre>
+                <h3 class="mt-4">Renderer payload</h3>
+                <pre class="text-xs">{{ saved.wire | json }}</pre>
+              } @else {
+                <p class="mt-4 text-muted">This response contains text only.</p>
+              }
+            </div>
+          </dialog>
+        }
+
         <p>{{ message.text }}</p>
         @if (message.attachment; as reply) {
           <div
@@ -93,9 +158,30 @@ export interface ResultContext {
         <p>{{ text }}</p>
       </article>
     }
+    @if (preview(); as partial) {
+      <article
+        class="rounded-xl border border-line bg-bubble p-4"
+        aria-label="Response streaming"
+        aria-busy="true"
+      >
+        <strong class="text-xs text-accent">Assistant · composing</strong>
+        <p class="whitespace-pre-wrap">{{ partial.text }}</p>
+        @if (partial.ui && renderer(); as template) {
+          <ng-container
+            [ngTemplateOutlet]="template"
+            [ngTemplateOutletContext]="{
+              $implicit: partial,
+              category: selectCategory,
+              busy: true,
+            }"
+          />
+        }
+      </article>
+    }
   `,
 })
 export class ShopMessages {
+  readonly preview = input<Reply | null>(null);
   readonly messages = input.required<ShopThread['messages']>();
   readonly renderer = input<TemplateRef<ResultContext>>();
   readonly outgoing = input('');
@@ -113,6 +199,7 @@ export class ShopMessages {
     afterRenderEffect(() => {
       this.messages();
       this.outgoing();
+      this.preview();
       const container = this.host.nativeElement;
       container.scrollTop = container.scrollHeight;
     });

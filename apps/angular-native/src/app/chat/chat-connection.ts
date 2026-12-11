@@ -21,6 +21,7 @@ const progressEvent = z.object({ payload: z.object({ status: z.string() }) });
 export class ChatConnection {
   readonly threadId = signal<string | null>(null);
   readonly progress = signal('');
+  readonly activity = signal<string[]>([]);
   private readonly location = inject(ThreadLocation);
   private readonly stream = injectStream<{ request: ChatRequest }>({
     assistantId: 'shop',
@@ -39,7 +40,11 @@ export class ChatConnection {
     injectChannelEffect(this.stream, ['custom'], {
       onEvent: (event) => {
         const parsed = progressEvent.safeParse(event.params.data);
-        if (parsed.success) this.progress.set(parsed.data.payload.status);
+        if (parsed.success) {
+          const status = parsed.data.payload.status;
+          this.progress.set(status);
+          this.activity.update((events) => [...events, status].slice(-30));
+        }
       },
     });
   }
@@ -57,6 +62,7 @@ export class ChatConnection {
     operation: ChatOperation,
     interruptId: string | null | undefined,
   ): Promise<string> {
+    this.activity.set(['Request sent']);
     if ('request' in operation) {
       // Card clicks and text both stay on the selected conversation.
       await this.stream.submit(
@@ -73,6 +79,7 @@ export class ChatConnection {
     if (error) throw error;
     const id = this.threadId();
     if (!id) throw new Error('Could not open a shop chat.');
+    this.activity.update((events) => [...events, 'Request accepted by server']);
     return id;
   }
 }

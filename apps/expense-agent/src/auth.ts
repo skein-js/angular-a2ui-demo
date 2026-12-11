@@ -28,6 +28,7 @@ const searchShopThreads = z.strictObject({
   extract: z.strictObject({
     title: z.literal('values.messages[0].kwargs.content'),
     hidden: z.literal('metadata.sidebar_hidden'),
+    customTitle: z.literal('metadata.title').optional(),
   }),
 });
 const runOptions = {
@@ -81,6 +82,23 @@ export const auth = new Auth().authenticate(async (request) => {
     });
 
   const route = threadRoute[2];
+  if (request.method === 'PATCH' && route === '') {
+    const body = await request.json().catch(() => null);
+    if (
+      !z
+        .strictObject({
+          metadata: z.strictObject({
+            title: z.string().trim().min(1).max(120),
+            graph_id: graphId,
+            sidebar_hidden: z.boolean(),
+          }),
+        })
+        .safeParse(body).success
+    )
+      throw new HTTPException(400, { message: 'Invalid conversation name.' });
+    return shopOwner;
+  }
+  if (request.method === 'DELETE' && route === '') return shopOwner;
   if (request.method === 'POST' && route === '/commands') {
     const body = await request.json().catch(() => null);
     const parsed = command.safeParse(body);

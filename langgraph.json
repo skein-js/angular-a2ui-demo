@@ -19,7 +19,7 @@
         "http://127.0.0.1:4201",
         "http://127.0.0.1:4202"
       ],
-      "allow_methods": ["GET", "POST", "OPTIONS"],
+      "allow_methods": ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
       "allow_headers": ["content-type"]
     }
   }

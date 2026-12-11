@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AIMessage } from '@langchain/core/messages';
+import { AIMessage, AIMessageChunk } from '@langchain/core/messages';
 import { Command, MemorySaver } from '@langchain/langgraph';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { graph as jsonGraph } from '../../src/json-render-graph';
@@ -14,7 +14,15 @@ const boundaries = vi.hoisted(() => ({
 vi.mock('@langchain/google/node', () => ({
   ChatGoogle: class {
     bindTools() {
-      return { invoke: boundaries.model };
+      return {
+        stream: async function* (...args: unknown[]) {
+          const answer = await boundaries.model(...args);
+          yield new AIMessageChunk({
+            content: answer.content,
+            tool_calls: answer.tool_calls,
+          });
+        },
+      };
     }
   },
 }));

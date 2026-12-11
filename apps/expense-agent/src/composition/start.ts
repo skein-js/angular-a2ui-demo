@@ -15,8 +15,9 @@ export async function startCompositionTurn(
   const request = chatRequest.parse(state.request);
   if (request.renderer !== renderer)
     throw new Error('This request belongs to a different renderer.');
+  // A follow-up such as “chart those figures” still needs the previous dataset IDs.
   if (request.turn.kind !== 'ui-action')
-    return { ...startTurn(state), uiRepairs: 0 };
+    return { ...startTurn(state), trace: state.trace, uiRepairs: 0 };
   const initial = {
     trace: [],
     pending: null,

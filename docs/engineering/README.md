@@ -43,3 +43,15 @@ The server binds to loopback for the local workshop. The Skein auth hook allows 
 Keep changes scoped to their owner. Separate pure validation and calculations from I/O. Keep Angular components stand-alone with inline templates and use inputs and outputs for app-owned component contracts. Extend a report view or named tool before expanding the SQL grammar. Use short comments to explain lifecycle timing, trust boundaries, and recovery decisions.
 
 Run `pnpm check` for lint, type checks, unit tests, and builds. The repository has backend unit tests for query restrictions and integration tests for database grants, ledger figures and writes. Run the integration checks in a disposable Compose project using the [quickstart commands](../../README.md#verify-the-workspace). CI runs the same checks without Vertex credentials. Before presenting, rehearse the chart action, draft, and approval in Chrome with live Vertex using the [presenter walkthrough](../presenter.md).
+
+## Streaming composed replies
+
+The two composition graphs consume model chunks and publish preview snapshots on Skein’s custom stream. Public explanation text can appear before the document is complete. As partial documents arrive, `partial-layout.ts` projects a connected tree of valid components, omitting children that have not arrived yet. Each projected layout passes the same server validation as the final reply. Forms and their controls wait for the complete action contract; preview actions stay disabled. A stable preview ID lets A2UI update its existing surface. The saved checkpoint replaces the temporary preview when the run settles, and previews clear on a new request or navigation.
+
+Progressive display depends on the provider delivering tool-argument chunks. The installed LangChain Google adapter does not expose Gemini’s `streamFunctionCallArguments` option or decode its `partialArgs` format, so Gemini may still deliver the whole visual at once. The application handles incremental arguments when supplied; it does not artificially replay a completed layout. This uses the existing tool-document transport, rather than JSON Render’s optional SpecStream JSONL transport.
+
+Visual replies include a concise evidence-based explanation above the generated UI. Shop Pulse shows current workflow events above the composer; the composer credits skein-js.
+
+## Conversation management
+
+Each sidebar uses Angular CDK Menu for its three-dot actions and native dialogs for rename and delete confirmation. `ThreadHistory` calls Skein’s SDK `threads.update` and `threads.delete`; the backend allows only the expected metadata fields. Custom titles are stored in `metadata.title` and projected by thread search. The PostgreSQL driver replaces metadata, so rename preserves the graph ID and sidebar visibility. Deleting the active conversation returns to a new chat; shop records are unaffected. The sidebar loads through Angular defer to keep the initial bundle within its budget.

@@ -1,3 +1,5 @@
+import { reply, type Reply } from '../../../../../libs/contracts/src/shop';
+import { encode } from '../../../../../libs/contracts/src/wire';
 import { Injectable, inject, signal } from '@angular/core';
 import { injectChannelEffect, injectStream } from '@langchain/angular';
 import { z } from 'zod';
@@ -14,6 +16,9 @@ import {
 } from '../../../../../libs/chat-ui/src/shop-stream';
 import { ThreadLocation } from './thread-location';
 
+const previewEvent = z.object({
+  payload: z.object({ preview: reply.nullable() }),
+});
 const progressEvent = z.object({ payload: z.object({ status: z.string() }) });
 
 // Owns the SDK connection. ChatSession decides when a result belongs to the active chat.
@@ -21,6 +26,8 @@ const progressEvent = z.object({ payload: z.object({ status: z.string() }) });
 export class ChatConnection {
   readonly threadId = signal<string | null>(null);
   readonly progress = signal('');
+  readonly preview = signal<Reply | null>(null);
+  readonly activity = signal<string[]>([]);
   private readonly location = inject(ThreadLocation);
   private readonly stream = injectStream<{ request: ChatRequest }>({
     assistantId: 'shop-a2ui',
@@ -38,8 +45,17 @@ export class ChatConnection {
   constructor() {
     injectChannelEffect(this.stream, ['custom'], {
       onEvent: (event) => {
+        const streamed = previewEvent.safeParse(event.params.data);
+        if (streamed.success)
+          this.preview.set(
+            encode(streamed.data.payload.preview, 'a2ui', false),
+          );
         const parsed = progressEvent.safeParse(event.params.data);
-        if (parsed.success) this.progress.set(parsed.data.payload.status);
+        if (parsed.success) {
+          const status = parsed.data.payload.status;
+          this.progress.set(status);
+          this.activity.update((events) => [...events, status].slice(-30));
+        }
       },
     });
   }
@@ -57,6 +73,8 @@ export class ChatConnection {
     operation: ChatOperation,
     interruptId: string | null | undefined,
   ): Promise<string> {
+    this.preview.set(null);
+    this.activity.set(['Request sent']);
     if ('request' in operation) {
       // Card clicks and text both stay on the selected conversation.
       await this.stream.submit(
@@ -73,6 +91,7 @@ export class ChatConnection {
     if (error) throw error;
     const id = this.threadId();
     if (!id) throw new Error('Could not open a shop chat.');
+    this.activity.update((events) => [...events, 'Request accepted by server']);
     return id;
   }
 }

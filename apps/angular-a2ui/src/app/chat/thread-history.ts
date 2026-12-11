@@ -20,7 +20,8 @@ function threadTitle(value: unknown) {
   if (typeof value !== 'string') return '';
   const prompt = value.replace(/\s+/g, ' ').trim();
   return (
-    shopShortcuts.find(([, question]) => prompt === question)?.[0] ?? prompt
+    shopShortcuts.find((shortcut) => prompt === shortcut.prompt)?.label ??
+    prompt
   );
 }
 
@@ -35,6 +36,9 @@ export class ThreadHistory {
   private requestVersion = 0;
   private offset = 0;
 
+  private readonly mutationPending = signal(false);
+  readonly mutating = this.mutationPending.asReadonly();
+  readonly managementError = signal('');
   readonly loading = this.pending.asReadonly();
   readonly unavailable = this.failed.asReadonly();
   readonly hasMore = this.more.asReadonly();
@@ -58,12 +62,66 @@ export class ThreadHistory {
     this.active.set(title ? { id, title, updatedAt } : null);
   }
 
+  async rename(threads: Client['threads'], id: string, title: string) {
+    const trimmed = title.trim();
+    if (this.mutationPending() || !trimmed || trimmed.length > 120) return;
+    this.mutationPending.set(true);
+    this.requestVersion += 1;
+    this.pending.set(false);
+    this.managementError.set('');
+    try {
+      // Skein's PostgreSQL driver replaces metadata; retain the graph and visibility.
+      const thread = await threads.get(id);
+      await threads.update(id, {
+        metadata: {
+          title: trimmed,
+          graph_id: 'shop-a2ui',
+          sidebar_hidden: thread.metadata?.['sidebar_hidden'] === true,
+        },
+      });
+      this.rows.update((rows) =>
+        rows.map((row) => (row.id === id ? { ...row, title: trimmed } : row)),
+      );
+      this.active.update((row) =>
+        row?.id === id ? { ...row, title: trimmed } : row,
+      );
+    } catch {
+      this.managementError.set(
+        'Could not rename the conversation. Please retry.',
+      );
+    } finally {
+      this.mutationPending.set(false);
+    }
+  }
+
+  async remove(threads: Client['threads'], id: string) {
+    if (this.mutationPending()) return false;
+    this.mutationPending.set(true);
+    this.requestVersion += 1;
+    this.pending.set(false);
+    this.managementError.set('');
+    try {
+      await threads.delete(id);
+      this.requestVersion += 1;
+      this.rows.update((rows) => rows.filter((row) => row.id !== id));
+      if (this.active()?.id === id) this.active.set(null);
+      return true;
+    } catch {
+      this.managementError.set(
+        'Could not delete the conversation. Please retry.',
+      );
+      return false;
+    } finally {
+      this.mutationPending.set(false);
+    }
+  }
+
   clearActive() {
     this.active.set(null);
   }
 
   async load(threads: Pick<Client['threads'], 'search'>, append: boolean) {
-    if (append && this.pending()) return;
+    if (this.mutationPending() || (append && this.pending())) return;
     const version = ++this.requestVersion;
     const offset = append ? this.offset : 0;
     this.pending.set(true);
@@ -81,6 +139,7 @@ export class ThreadHistory {
         extract: {
           title: 'values.messages[0].kwargs.content',
           hidden: 'metadata.sidebar_hidden',
+          customTitle: 'metadata.title',
         },
       });
       if (version !== this.requestVersion) return;
@@ -91,7 +150,9 @@ export class ThreadHistory {
       const added = page.flatMap((thread) => {
         if (seen.has(thread.thread_id) || thread.extracted?.['hidden'] === true)
           return [];
-        const title = threadTitle(thread.extracted?.['title']);
+        const title = threadTitle(
+          thread.extracted?.['customTitle'] ?? thread.extracted?.['title'],
+        );
         return title
           ? [{ id: thread.thread_id, title, updatedAt: thread.updated_at }]
           : [];

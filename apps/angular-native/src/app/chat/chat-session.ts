@@ -30,6 +30,7 @@ export class ChatSession {
   // Navigation invalidates in-flight work. Late responses must not replace the new chat.
   private generation = 0;
   private previous?: ChatOperation;
+  readonly activity = this.connection.activity.asReadonly();
   readonly activeThreadId = this.connection.threadId.asReadonly();
   readonly state = signal<ShopThread | null>(null);
   readonly status = computed(() =>
@@ -86,6 +87,22 @@ export class ChatSession {
     if (this.busy() || id === this.connection.threadId()) return false;
     void this.changeThread(id);
     return true;
+  }
+
+  renameThread(change: { id: string; title: string }) {
+    if (!this.busy())
+      void this.history.rename(
+        this.connection.threads,
+        change.id,
+        change.title,
+      );
+  }
+  async deleteThread(id: string) {
+    if (this.busy()) return;
+    if (await this.history.remove(this.connection.threads, id)) {
+      if (id === this.activeThreadId()) this.newChat();
+      await this.loadThreads();
+    }
   }
 
   newChat(): void {
@@ -164,6 +181,7 @@ export class ChatSession {
     this.error.set('');
     this.rendererLink.set(null);
     this.connection.progress.set('');
+    this.connection.activity.set([]);
     this.canRetry.set(false);
     this.busy.set(false);
     this.outgoing.set('');
@@ -180,7 +198,13 @@ export class ChatSession {
       const prompt = result.messages.find(({ role }) => role === 'user')?.text;
       const visiblePrompt =
         thread.metadata?.['sidebar_hidden'] === true ? undefined : prompt;
-      this.history.setActive(id, thread.updated_at, visiblePrompt);
+      this.history.setActive(
+        id,
+        thread.updated_at,
+        typeof thread.metadata?.['title'] === 'string'
+          ? thread.metadata['title']
+          : visiblePrompt,
+      );
       if (result.messages.at(-1)?.role === 'user') this.outgoing.set('');
     }
     return result;
@@ -189,7 +213,8 @@ export class ChatSession {
   // null means missing; undefined means failed or superseded. Only a missing thread clears selection.
   private async restore(id: string): Promise<ShopThread | null | undefined> {
     const token = this.generation;
-    this.connection.progress.set('');
+    this.connection.progress.set('Restoring conversation…');
+    this.connection.activity.set(['Restoring conversation']);
     this.busy.set(true);
     this.error.set('');
     this.rendererLink.set(null);
